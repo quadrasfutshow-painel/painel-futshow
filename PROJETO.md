@@ -3,7 +3,17 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (27/11/2026):** etapa 3 publicada em https://painel-futshow.vercel.app — layout, login e banco funcionando. Próxima: etapa 4 (Entradas + Aprovação).
+> **Status (27/11/2026, fim do dia):** etapa 3 publicada em https://painel-futshow.vercel.app.
+> Etapa 4 (Entradas + Aprovação) **programada, mas ainda não testada nem publicada**, na branch `etapa-4-entradas-aprovacao`.
+>
+> **Para retomar:**
+> 1. `cd C:\Users\LUCAS\Desktop\painel-futshow` e `git switch etapa-4-entradas-aprovacao`
+> 2. `npm run dev` e abrir http://localhost:3000 (entrar com o usuário admin)
+> 3. Testar Entradas e Aprovação (placas de teste começando com `TST`); depois apagar os registros de teste
+> 4. Se estiver ok: juntar na `main` e enviar (`git push origin main`) para publicar
+>
+> Decisão tomada na etapa 4 (a confirmar com o usuário): entrada errada é **cancelada** na Aprovação, com motivo obrigatório (não é apagada); a portaria registra de novo.
+> Ainda falta: valores das tarifas de diária (por enquanto o aprovador digita o valor).
 
 ---
 

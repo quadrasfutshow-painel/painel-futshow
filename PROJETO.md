@@ -3,7 +3,7 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (27/11/2026):** etapa 3 pronta na branch `etapa-3-layout-login` — layout, login e banco criados e testados. Falta configurar as variáveis na Vercel e publicar.
+> **Status (27/11/2026):** etapa 3 publicada em https://painel-futshow.vercel.app — layout, login e banco funcionando. Próxima: etapa 4 (Entradas + Aprovação).
 
 ---
 
@@ -132,7 +132,7 @@ Exemplos:
 
 1. [x] Base: Next.js + GitHub + Vercel.
 2. [x] Regras levantadas (esta página).
-3. [x] Layout (tema escuro, logo, menu, celular) + login + banco Supabase. *(falta publicar)*
+3. [x] Layout (tema escuro, logo, menu, celular) + login + banco Supabase. Variáveis do Supabase configuradas na Vercel (Production e Preview).
 4. [ ] Entradas + Aprovação.
 5. [ ] Veículos: ficha por placa, histórico e registrar saída.
 6. [ ] Oficina: orçamentos + PDF.

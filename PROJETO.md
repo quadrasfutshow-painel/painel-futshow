@@ -3,9 +3,11 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapas 4, 5 e 6 testadas pelo usuário (Entradas, Aprovação, Veículos, Orçamentos,
-> Oficina e PDF do orçamento). Próxima: etapa 7 (Financeiro: cálculo de diárias + fechamento mensal em Excel).
-> Banco: rodar as migrations em ordem (`supabase/migrations/`); a de 28/11 (orçamentos x oficina) já foi rodada.
+> **Status (28/11/2026):** etapas 4 a 7 testadas pelo usuário (Entradas, Aprovação, Veículos, Orçamentos,
+> Oficina, PDF e Financeiro com fechamento mensal e Excel). Próximo: analisar a planilha atual de fechamento do
+> usuário e comparar com o painel; depois Dashboard, Usuários, Programações, Relatórios e Configurações.
+> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128010000).
+> Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
@@ -145,7 +147,8 @@ Exemplos:
 4. [x] Entradas + Aprovação.
 5. [x] Veículos: ficha por placa, histórico, registrar saída e alterar diária.
 6. [x] Orçamentos + Oficina + PDF.
-7. [ ] Financeiro: cálculo de diárias + fechamento mensal em Excel.
+7. [x] Financeiro: cálculo de diárias + fechamento mensal em Excel (um fechamento por mês com todas as placas;
+   cada mês cobra só os próprios dias; "gerado" pode ser refeito, "enviado" fica travado no banco).
 8. [ ] Dashboard.
 9. [ ] Programações, Relatórios, Usuários (perfis), Configurações.
 10. [ ] Teste com a equipe no celular, ajustes, backup.

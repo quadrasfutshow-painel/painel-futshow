@@ -10,7 +10,8 @@ import { salvarOrcamento } from "./actions";
 
 export type VeiculoNoPatio = { estadiaId: string; placa: string };
 
-type Linha = { chave: string; quantidade: string; descricao: string; valor: string };
+// Cada linha = um serviço com o seu valor (como na planilha: "UNIDADES" é só o número do item).
+type Linha = { chave: string; descricao: string; valor: string };
 
 export type OrcamentoInicial = {
   id: string;
@@ -21,7 +22,7 @@ export type OrcamentoInicial = {
   itens: { quantidade: number; descricao: string; valor_unitario: number }[];
 };
 
-const novaLinha = (): Linha => ({ chave: crypto.randomUUID(), quantidade: "1", descricao: "", valor: "" });
+const novaLinha = (): Linha => ({ chave: crypto.randomUUID(), descricao: "", valor: "" });
 
 export function FormOrcamento({
   veiculos,
@@ -42,9 +43,8 @@ export function FormOrcamento({
     inicial?.itens.length
       ? inicial.itens.map((i) => ({
           chave: crypto.randomUUID(),
-          quantidade: String(i.quantidade).replace(".", ","),
           descricao: i.descricao,
-          valor: valorParaCampo(i.valor_unitario),
+          valor: valorParaCampo(i.quantidade * i.valor_unitario),
         }))
       : [novaLinha()],
   );
@@ -58,12 +58,11 @@ export function FormOrcamento({
     setLinhas((ls) => [...ls, linha]);
   }
 
-  const totalLinha = (l: Linha) => {
-    const q = lerValor(l.quantidade);
+  const valorLinha = (l: Linha) => {
     const v = lerValor(l.valor);
-    return Number.isFinite(q) && Number.isFinite(v) ? q * v : 0;
+    return Number.isFinite(v) ? v : 0;
   };
-  const total = linhas.reduce((s, l) => s + totalLinha(l), 0);
+  const total = linhas.reduce((s, l) => s + valorLinha(l), 0);
 
   const mudar = (chave: string, campo: keyof Linha, valor: string) =>
     setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, [campo]: valor } : l)));
@@ -77,12 +76,11 @@ export function FormOrcamento({
     if (preenchidas.length === 0) return setErro("Adicione pelo menos um serviço.");
     const itens: { quantidade: number; descricao: string; valor_unitario: number }[] = [];
     for (const [n, l] of preenchidas.entries()) {
-      const quantidade = lerValor(l.quantidade);
-      const valor = lerValor(l.valor);
-      if (!l.descricao.trim()) return setErro(`Linha ${n + 1}: descreva o serviço.`);
-      if (!Number.isFinite(quantidade) || quantidade <= 0) return setErro(`Linha ${n + 1}: quantidade inválida.`);
-      if (!Number.isFinite(valor)) return setErro(`Linha ${n + 1}: valor inválido (ex.: 150,00).`);
-      itens.push({ quantidade, descricao: l.descricao, valor_unitario: valor });
+      // Valor em branco = R$ 0,00 (ex.: "precisa analisar"); texto inválido é recusado.
+      const valor = l.valor.trim() ? lerValor(l.valor) : 0;
+      if (!l.descricao.trim()) return setErro(`Item ${n + 1}: descreva o serviço.`);
+      if (!Number.isFinite(valor)) return setErro(`Item ${n + 1}: valor inválido (ex.: 150,00).`);
+      itens.push({ quantidade: 1, descricao: l.descricao, valor_unitario: valor });
     }
 
     iniciar(async () => {
@@ -151,11 +149,10 @@ export function FormOrcamento({
         <h2 className="mb-3 font-semibold">Serviços</h2>
 
         {/* Cabeçalho (só no computador) */}
-        <div className="mb-2 hidden grid-cols-[4.5rem_1fr_9rem_8rem_2.5rem] gap-2 px-1 text-xs text-suave sm:grid">
-          <span>Qtd.</span>
-          <span>Descrição</span>
-          <span>Valor unitário</span>
-          <span className="text-right">Total</span>
+        <div className="mb-2 hidden grid-cols-[2.5rem_1fr_10rem_2.5rem] gap-2 px-1 text-xs text-suave sm:grid">
+          <span className="text-center">Item</span>
+          <span>Descrição / serviço executado</span>
+          <span>Valor</span>
           <span />
         </div>
 
@@ -163,17 +160,11 @@ export function FormOrcamento({
           {linhas.map((l, n) => (
             <li
               key={l.chave}
-              className="grid grid-cols-[4.5rem_1fr_2.5rem] gap-2 rounded-xl border border-borda p-2 sm:grid-cols-[4.5rem_1fr_9rem_8rem_2.5rem] sm:border-0 sm:p-0"
+              className="grid grid-cols-[2.5rem_1fr_2.5rem] gap-2 rounded-xl border border-borda p-2 sm:grid-cols-[2.5rem_1fr_10rem_2.5rem] sm:border-0 sm:p-0"
             >
+              <span className="self-center text-center font-semibold text-suave">{n + 1}</span>
               <input
-                aria-label={`Quantidade da linha ${n + 1}`}
-                inputMode="decimal"
-                value={l.quantidade}
-                onChange={(e) => mudar(l.chave, "quantidade", e.target.value.replace(/[^0-9,.]/g, ""))}
-                className={`${campo} text-center`}
-              />
-              <input
-                aria-label={`Descrição da linha ${n + 1}`}
+                aria-label={`Descrição do item ${n + 1}`}
                 value={l.descricao}
                 autoFocus={l.chave === focoChave}
                 onChange={(e) => mudar(l.chave, "descricao", e.target.value)}
@@ -181,10 +172,10 @@ export function FormOrcamento({
                 placeholder="Ex.: POLIMENTO"
                 className={`${campo} uppercase`}
               />
-              <div className="col-span-2 flex items-center rounded-lg border border-borda bg-fundo focus-within:border-marca sm:col-span-1">
+              <div className="col-start-2 flex items-center rounded-lg border border-borda bg-fundo focus-within:border-marca sm:col-start-auto">
                 <span className="pl-3 text-sm text-suave">R$</span>
                 <input
-                  aria-label={`Valor unitário da linha ${n + 1}`}
+                  aria-label={`Valor do item ${n + 1}`}
                   inputMode="decimal"
                   value={l.valor}
                   onChange={(e) => mudar(l.chave, "valor", e.target.value.replace(/[^0-9,.]/g, ""))}
@@ -199,14 +190,10 @@ export function FormOrcamento({
                   className="w-full bg-transparent px-2 py-2.5 outline-none"
                 />
               </div>
-              <span className="col-span-2 self-center text-right text-sm font-semibold sm:col-span-1">
-                <span className="text-suave sm:hidden">Total da linha: </span>
-                {formatarDinheiro(totalLinha(l))}
-              </span>
               {/* Lixeira por último: o Tab vai da descrição direto para o valor. */}
               <button
                 type="button"
-                aria-label={`Remover linha ${n + 1}`}
+                aria-label={`Remover item ${n + 1}`}
                 onClick={() => setLinhas((ls) => (ls.length > 1 ? ls.filter((x) => x.chave !== l.chave) : [novaLinha()]))}
                 className="col-start-3 row-span-2 row-start-1 flex items-center justify-center rounded-lg text-suave hover:text-perigo sm:col-start-auto sm:row-span-1 sm:row-start-auto"
               >

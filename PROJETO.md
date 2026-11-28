@@ -90,8 +90,9 @@ Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha
 
 ### Orçamentos e Oficina (separados em 28/11/2026)
 Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Serviço concluído → Pago**; Aberto/Aprovado → Cancelado (motivo obrigatório).
-- **Orçamentos:** placa escolhida entre os veículos no pátio; **modelo digitado só aqui**. Serviços linha a linha:
-  quantidade (padrão 1), descrição, valor unitário; **total somado automaticamente** (calculado pelo banco).
+- **Orçamentos:** só Stellantis e placa do pátio, por enquanto (decidido em 28/11/2026); **modelo digitado só aqui**.
+  Serviços linha a linha: **nº do item automático, descrição e valor** (sem multiplicar — na planilha atual "UNIDADES"
+  é o número do item); valor em branco = R$ 0 ("precisa analisar"); **total = soma dos valores** (calculado pelo banco).
   Editável só enquanto aberto. **PDF no modelo da planilha** (faixa preta com logo e endereço, Cliente, Data, Veículo, Serviços, Total geral) — impressão do navegador → "Salvar como PDF".
 - **Oficina:** só carros com orçamento aprovado — "Em oficina · aguardando terminar" (com dias na oficina) → "Concluídos · aguardando pagamento" → "Pagos recentemente". O pagamento é marcado aqui.
 - Saída do pátio com serviço ainda em oficina: **aviso, sem bloquear**.

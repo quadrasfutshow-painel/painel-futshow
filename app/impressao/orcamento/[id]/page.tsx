@@ -65,21 +65,14 @@ export default async function ImprimirOrcamento({ params }: PageProps<"/impressa
               <td colSpan={3} className="h-4" />
             </tr>
             <tr>
-              <td colSpan={3} className={`${celula} bg-zinc-300 text-center font-bold`}>
-                SERVIÇOS
-              </td>
+              <td className={`${celula} bg-zinc-300 text-center font-bold`}>ITEM</td>
+              <td className={`${celula} bg-zinc-300 text-center font-bold`}>DESCRIÇÃO / SERVIÇO EXECUTADO</td>
+              <td className={`${celula} bg-zinc-300 text-center font-bold`}>VALOR</td>
             </tr>
             {o.itens.map((i, n) => (
               <tr key={n}>
-                <td className={`${celula} text-center font-bold`}>{String(i.quantidade).replace(".", ",")}</td>
-                <td className={`${celula} text-center font-bold`}>
-                  {i.descricao}
-                  {i.quantidade !== 1 && (
-                    <span className="block text-xs font-normal">
-                      ({String(i.quantidade).replace(".", ",")} × {formatarDinheiro(i.valor_unitario)})
-                    </span>
-                  )}
-                </td>
+                <td className={`${celula} text-center font-bold`}>{n + 1}</td>
+                <td className={`${celula} text-center font-bold`}>{i.descricao}</td>
                 <td className={`${celula} w-40 text-right text-base font-bold`}>
                   {formatarDinheiro(i.quantidade * i.valor_unitario)}
                 </td>

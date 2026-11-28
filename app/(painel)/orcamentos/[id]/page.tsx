@@ -47,18 +47,16 @@ export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[i
         <table className="w-full text-sm">
           <thead className="bg-painel-2 text-left text-xs text-suave">
             <tr>
-              <th className="px-4 py-2 font-medium">Qtd.</th>
+              <th className="w-14 px-4 py-2 text-center font-medium">Item</th>
               <th className="px-4 py-2 font-medium">Serviço</th>
-              <th className="hidden px-4 py-2 text-right font-medium sm:table-cell">Valor unit.</th>
-              <th className="px-4 py-2 text-right font-medium">Total</th>
+              <th className="px-4 py-2 text-right font-medium">Valor</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borda">
             {o.itens.map((i, n) => (
               <tr key={n}>
-                <td className="px-4 py-2.5">{String(i.quantidade).replace(".", ",")}</td>
+                <td className="px-4 py-2.5 text-center text-suave">{n + 1}</td>
                 <td className="px-4 py-2.5">{i.descricao}</td>
-                <td className="hidden px-4 py-2.5 text-right sm:table-cell">{formatarDinheiro(i.valor_unitario)}</td>
                 <td className="px-4 py-2.5 text-right">{formatarDinheiro(i.quantidade * i.valor_unitario)}</td>
               </tr>
             ))}
@@ -68,7 +66,7 @@ export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[i
               <td colSpan={2} className="px-4 py-3 font-semibold">
                 TOTAL GERAL
               </td>
-              <td colSpan={2} className="px-4 py-3 text-right text-lg font-bold text-marca">
+              <td className="px-4 py-3 text-right text-lg font-bold text-marca">
                 {formatarDinheiro(o.total)}
               </td>
             </tr>

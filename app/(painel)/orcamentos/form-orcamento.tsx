@@ -49,6 +49,14 @@ export function FormOrcamento({
       : [novaLinha()],
   );
   const [erro, setErro] = useState("");
+  const [focoChave, setFocoChave] = useState<string | null>(null);
+
+  // Nova linha já com o cursor na descrição.
+  function adicionarLinha() {
+    const linha = novaLinha();
+    setFocoChave(linha.chave);
+    setLinhas((ls) => [...ls, linha]);
+  }
 
   const totalLinha = (l: Linha) => {
     const q = lerValor(l.quantidade);
@@ -167,18 +175,12 @@ export function FormOrcamento({
               <input
                 aria-label={`Descrição da linha ${n + 1}`}
                 value={l.descricao}
+                autoFocus={l.chave === focoChave}
                 onChange={(e) => mudar(l.chave, "descricao", e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
                 placeholder="Ex.: POLIMENTO"
                 className={`${campo} uppercase`}
               />
-              <button
-                type="button"
-                aria-label={`Remover linha ${n + 1}`}
-                onClick={() => setLinhas((ls) => (ls.length > 1 ? ls.filter((x) => x.chave !== l.chave) : [novaLinha()]))}
-                className="row-span-2 flex items-center justify-center rounded-lg text-suave hover:text-perigo sm:order-last sm:row-span-1"
-              >
-                <Trash2 size={18} />
-              </button>
               <div className="col-span-2 flex items-center rounded-lg border border-borda bg-fundo focus-within:border-marca sm:col-span-1">
                 <span className="pl-3 text-sm text-suave">R$</span>
                 <input
@@ -186,6 +188,13 @@ export function FormOrcamento({
                   inputMode="decimal"
                   value={l.valor}
                   onChange={(e) => mudar(l.chave, "valor", e.target.value.replace(/[^0-9,.]/g, ""))}
+                  onKeyDown={(e) => {
+                    // Enter no valor: abre uma nova linha (em vez de salvar o orçamento sem querer).
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      if (n === linhas.length - 1) adicionarLinha();
+                    }
+                  }}
                   placeholder="0,00"
                   className="w-full bg-transparent px-2 py-2.5 outline-none"
                 />
@@ -194,13 +203,22 @@ export function FormOrcamento({
                 <span className="text-suave sm:hidden">Total da linha: </span>
                 {formatarDinheiro(totalLinha(l))}
               </span>
+              {/* Lixeira por último: o Tab vai da descrição direto para o valor. */}
+              <button
+                type="button"
+                aria-label={`Remover linha ${n + 1}`}
+                onClick={() => setLinhas((ls) => (ls.length > 1 ? ls.filter((x) => x.chave !== l.chave) : [novaLinha()]))}
+                className="col-start-3 row-span-2 row-start-1 flex items-center justify-center rounded-lg text-suave hover:text-perigo sm:col-start-auto sm:row-span-1 sm:row-start-auto"
+              >
+                <Trash2 size={18} />
+              </button>
             </li>
           ))}
         </ul>
 
         <button
           type="button"
-          onClick={() => setLinhas((ls) => [...ls, novaLinha()])}
+          onClick={adicionarLinha}
           className="mt-3 inline-flex items-center gap-2 rounded-lg border border-borda px-3 py-2 text-sm hover:border-marca"
         >
           <Plus size={16} /> Adicionar linha

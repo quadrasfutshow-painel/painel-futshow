@@ -3,16 +3,12 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (27/11/2026, fim do dia):** etapa 3 publicada em https://painel-futshow.vercel.app.
-> Etapa 4 (Entradas + Aprovação) **programada, mas ainda não testada nem publicada**, na branch `etapa-4-entradas-aprovacao`.
->
-> **Para retomar:**
-> 1. `cd C:\Users\LUCAS\Desktop\painel-futshow` e `git switch etapa-4-entradas-aprovacao`
-> 2. `npm run dev` e abrir http://localhost:3000 (entrar com o usuário admin)
-> 3. Testar Entradas e Aprovação (placas de teste começando com `TST`); depois apagar os registros de teste
-> 4. Se estiver ok: juntar na `main` e enviar (`git push origin main`) para publicar
+> **Status (28/11/2026):** etapa 4 (Entradas + Aprovação) testada pelo usuário — tudo funcionou. Dados de teste zerados
+> (`supabase/testes/zerar_dados_operacionais.sql`). Publicação: juntar na `main` e `git push origin main`.
 >
 > Decisão tomada na etapa 4 (a confirmar com o usuário): entrada errada é **cancelada** na Aprovação, com motivo obrigatório (não é apagada); a portaria registra de novo.
+>
+> Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
 > Ainda falta: valores das tarifas de diária (por enquanto o aprovador digita o valor).
 
 ---
@@ -143,7 +139,7 @@ Exemplos:
 1. [x] Base: Next.js + GitHub + Vercel.
 2. [x] Regras levantadas (esta página).
 3. [x] Layout (tema escuro, logo, menu, celular) + login + banco Supabase. Variáveis do Supabase configuradas na Vercel (Production e Preview).
-4. [ ] Entradas + Aprovação.
+4. [x] Entradas + Aprovação.
 5. [ ] Veículos: ficha por placa, histórico e registrar saída.
 6. [ ] Oficina: orçamentos + PDF.
 7. [ ] Financeiro: cálculo de diárias + fechamento mensal em Excel.

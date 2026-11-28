@@ -27,6 +27,27 @@ export type EstadiaComVeiculo = {
   estadia_fotos: { caminho: string }[];
 };
 
-export type Tarifa = { id: string; nome: string; valor: number };
+// aberto → aprovado (em oficina, aguardando terminar) → concluido → pago; aberto/aprovado → cancelado
+export type SituacaoOrcamento = "aberto" | "aprovado" | "concluido" | "pago" | "cancelado";
+
+export const NOME_SITUACAO_ORCAMENTO: Record<SituacaoOrcamento, string> = {
+  aberto: "Aberto",
+  aprovado: "Em oficina",
+  concluido: "Concluído · aguardando pagamento",
+  pago: "Pago",
+  cancelado: "Cancelado",
+};
+
+export const COR_SITUACAO_ORCAMENTO: Record<SituacaoOrcamento, string> = {
+  aberto: "bg-yellow-500/15 text-yellow-400",
+  aprovado: "bg-sky-500/15 text-sky-400",
+  concluido: "bg-marca/15 text-marca",
+  pago: "bg-green-500/15 text-green-400",
+  cancelado: "bg-perigo/15 text-perigo",
+};
+
+export type ItemOrcamento = { quantidade: number; descricao: string; valor_unitario: number };
+
+export type Tarifa ={ id: string; nome: string; valor: number };
 
 export type Resultado<T = undefined> = { ok: true; dados: T } | { ok: false; erro: string };

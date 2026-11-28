@@ -12,11 +12,13 @@ export function AcoesEstadia({
   placa,
   entradaDia,
   diariaAtual,
+  servicoPendente = false,
 }: {
   estadiaId: string;
   placa: string;
   entradaDia: string;
   diariaAtual: number | null;
+  servicoPendente?: boolean; // orçamento aprovado ainda em oficina
 }) {
   const router = useRouter();
   const [modo, setModo] = useState<Modo>(null);
@@ -89,6 +91,11 @@ export function AcoesEstadia({
       {modo === "saida" ? (
         <>
           <p className="font-semibold">Registrar saída</p>
+          {servicoPendente && (
+            <p className="rounded-lg border border-marca/40 bg-marca/10 p-3 text-sm text-marca">
+              Atenção: este carro ainda está na Oficina (serviço não concluído). Confira antes de liberar a saída.
+            </p>
+          )}
           <div>
             <label htmlFor={`saida-${estadiaId}`} className="mb-1 block text-sm text-suave">
               Data e hora da saída *

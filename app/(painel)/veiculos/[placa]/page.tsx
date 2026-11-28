@@ -4,7 +4,15 @@ import { AlertTriangle, ArrowLeft } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, diasNoPatio, formatarDataHora, formatarDia, formatarDinheiro } from "@/lib/datas";
 import { formatarPlaca, normalizarPlaca } from "@/lib/placa";
-import { NOME_CATEGORIA, NOME_SITUACAO, type Categoria, type Situacao } from "@/lib/tipos";
+import {
+  COR_SITUACAO_ORCAMENTO,
+  NOME_CATEGORIA,
+  NOME_SITUACAO,
+  NOME_SITUACAO_ORCAMENTO,
+  type Categoria,
+  type Situacao,
+  type SituacaoOrcamento,
+} from "@/lib/tipos";
 import { AcoesEstadia } from "./acoes-estadia";
 import { Fotos } from "./fotos";
 
@@ -25,6 +33,13 @@ type Estadia = {
   saida_por: string | null;
   estadia_fotos: { caminho: string }[];
   estadia_diarias: { valor: number; vigente_desde: string; definido_por: string | null; definido_em: string }[];
+  orcamentos: {
+    id: string;
+    data: string;
+    situacao: SituacaoOrcamento;
+    modelo: string | null;
+    orcamento_itens: { quantidade: number; valor_unitario: number }[];
+  }[];
 };
 
 const COR_SITUACAO: Record<Situacao, string> = {
@@ -50,7 +65,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
     supabase
       .from("estadias")
       .select(
-        "id, categoria, entrada_em, avaria, avaria_descricao, observacoes, situacao, criado_por, aprovado_por, aprovado_em, saida_em, saida_como, saida_condutor, saida_por, estadia_fotos(caminho), estadia_diarias(valor, vigente_desde, definido_por, definido_em)",
+        "id, categoria, entrada_em, avaria, avaria_descricao, observacoes, situacao, criado_por, aprovado_por, aprovado_em, saida_em, saida_como, saida_condutor, saida_por, estadia_fotos(caminho), estadia_diarias(valor, vigente_desde, definido_por, definido_em), orcamentos(id, data, situacao, modelo, orcamento_itens(quantidade, valor_unitario))",
       )
       .eq("veiculo_id", veiculo.id)
       .order("entrada_em", { ascending: false }),
@@ -158,12 +173,47 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
                 </div>
               )}
 
+              {(e.orcamentos.length > 0 || e.situacao === "no_patio") && (
+                <div className="mt-3">
+                  <p className="mb-1 text-xs text-suave">Orçamentos</p>
+                  {e.orcamentos.length === 0 && <p className="text-sm text-suave">Nenhum orçamento.</p>}
+                  <ul className="space-y-1 text-sm">
+                    {[...e.orcamentos]
+                      .sort((a, b) => b.data.localeCompare(a.data))
+                      .map((o) => (
+                        <li key={o.id}>
+                          <Link href={`/orcamentos/${o.id}`} className="flex flex-wrap items-center gap-2 hover:text-marca">
+                            <span className="text-suave">{formatarDia(o.data)}</span>
+                            <span className="font-semibold">
+                              {formatarDinheiro(
+                                o.orcamento_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0),
+                              )}
+                            </span>
+                            <span className={`rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO_ORCAMENTO[o.situacao]}`}>
+                              {NOME_SITUACAO_ORCAMENTO[o.situacao]}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                  </ul>
+                  {e.situacao === "no_patio" && (
+                    <Link
+                      href={`/orcamentos/novo?placa=${veiculo.placa}`}
+                      className="mt-2 inline-block text-sm text-marca hover:underline"
+                    >
+                      + Novo orçamento
+                    </Link>
+                  )}
+                </div>
+              )}
+
               {e.situacao === "no_patio" && (
                 <AcoesEstadia
                   estadiaId={e.id}
                   placa={veiculo.placa}
                   entradaDia={dataSP(new Date(e.entrada_em))}
                   diariaAtual={diarias.length ? Number(diarias[diarias.length - 1].valor) : null}
+                  servicoPendente={e.orcamentos.some((o) => o.situacao === "aprovado")}
                 />
               )}
             </li>

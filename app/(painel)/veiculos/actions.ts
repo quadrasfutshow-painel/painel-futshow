@@ -56,6 +56,14 @@ export async function registrarSaida(estadiaId: string, placa: string, dados: Da
   }
   if (!data) return { ok: false, erro: "Este veículo já não está no pátio (saída registrada por outra pessoa?)." };
 
+  // Se havia retirada agendada para este carro, ela fica como "retirado".
+  await supabase
+    .from("agendamentos")
+    .update({ situacao: "retirado", retirado_em: saidaEm })
+    .eq("estadia_id", estadiaId)
+    .in("situacao", ["agendado", "nao_retirado"]);
+
+  revalidatePath("/programacoes");
   atualizarTelas(placa);
   return { ok: true, dados: undefined };
 }

@@ -86,6 +86,16 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
   const aberta = estadias.find((e) => e.situacao === "no_patio" || e.situacao === "aguardando_aprovacao");
   const passagens = estadias.filter((e) => e.situacao !== "cancelada").length;
 
+  // Retirada agendada (Programações) para o carro que está no pátio.
+  const { data: agendamento } = aberta
+    ? await supabase
+        .from("agendamentos")
+        .select("data, hora, retira, situacao")
+        .eq("estadia_id", aberta.id)
+        .in("situacao", ["agendado", "nao_retirado"])
+        .maybeSingle()
+    : { data: null };
+
   return (
     <div className="space-y-5">
       <Link href="/veiculos" className="inline-flex items-center gap-1 text-sm text-suave hover:text-texto">
@@ -106,6 +116,17 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
           </span>
         ) : (
           <span className="rounded-full bg-painel-2 px-3 py-1 text-sm text-suave">Fora do pátio</span>
+        )}
+        {agendamento && (
+          <Link
+            href={`/programacoes?data=${agendamento.data}`}
+            className="w-full rounded-xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-sm text-sky-300 hover:underline"
+          >
+            {agendamento.situacao === "nao_retirado" ? "Não retirou na data agendada" : "Retirada agendada"} para{" "}
+            {formatarDia(agendamento.data as string)}
+            {agendamento.hora ? ` às ${String(agendamento.hora).slice(0, 5)}` : ""}
+            {agendamento.retira ? ` · ${agendamento.retira}` : ""}
+          </Link>
         )}
       </header>
 

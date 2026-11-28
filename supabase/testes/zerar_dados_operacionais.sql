@@ -13,6 +13,9 @@ declare
   t text;
   n int;
 begin
+  if to_regclass('public.agendamentos') is not null then
+    delete from public.agendamentos;
+  end if;
   foreach t in array array[
     'orcamento_itens', 'orcamentos', 'fechamento_itens', 'fechamentos',
     'estadia_fotos', 'estadia_diarias', 'estadias', 'veiculos'

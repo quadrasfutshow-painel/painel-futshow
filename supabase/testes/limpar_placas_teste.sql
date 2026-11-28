@@ -37,6 +37,9 @@ begin
     where not exists (select 1 from public.fechamento_itens i where i.fechamento_id = f.id);
   update public.fechamentos f
     set total = coalesce((select sum(valor_total) from public.fechamento_itens i where i.fechamento_id = f.id), 0);
+  if to_regclass('public.agendamentos') is not null then
+    execute 'delete from public.agendamentos where estadia_id = any ($1)' using ests;
+  end if;
   delete from public.estadia_fotos where estadia_id = any (ests);
   delete from public.estadia_diarias where estadia_id = any (ests);
   delete from public.estadias where id = any (ests);

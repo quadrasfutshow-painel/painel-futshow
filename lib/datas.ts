@@ -41,6 +41,19 @@ export function inicioDoDiaISO(data: Date = new Date()): string {
   return new Date(`${dataSP(data)}T00:00:00${OFFSET}`).toISOString();
 }
 
+// Dias no pátio contando o dia da entrada e o de hoje (ou da saída). Ex.: 20/11 → 22/11 = 3.
+export function diasNoPatio(entradaISO: string, ateISO?: string | null): number {
+  const inicio = new Date(`${dataSP(new Date(entradaISO))}T12:00:00${OFFSET}`);
+  const fim = new Date(`${dataSP(ateISO ? new Date(ateISO) : new Date())}T12:00:00${OFFSET}`);
+  return Math.max(1, Math.round((fim.getTime() - inicio.getTime()) / 86_400_000) + 1);
+}
+
+// "2026-11-27" → "27/11/2026"
+export function formatarDia(dia: string): string {
+  const [a, m, d] = dia.split("-");
+  return `${d}/${m}/${a}`;
+}
+
 export function formatarDataHora(iso: string): string {
   return new Intl.DateTimeFormat("pt-BR", {
     timeZone: FUSO,

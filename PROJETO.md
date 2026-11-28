@@ -3,13 +3,10 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapa 4 (Entradas + Aprovação) testada pelo usuário — tudo funcionou. Dados de teste zerados
-> (`supabase/testes/zerar_dados_operacionais.sql`). Publicação: juntar na `main` e `git push origin main`.
->
-> Decisão tomada na etapa 4 (a confirmar com o usuário): entrada errada é **cancelada** na Aprovação, com motivo obrigatório (não é apagada); a portaria registra de novo.
+> **Status (28/11/2026):** etapa 4 (Entradas + Aprovação) testada e **publicada**. Banco zerado para o uso real.
+> Próxima: etapa 5 (Veículos: ficha por placa + registrar saída).
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
-> Ainda falta: valores das tarifas de diária (por enquanto o aprovador digita o valor).
 
 ---
 
@@ -77,14 +74,14 @@ Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha
 
 ### Aprovação
 - Duas colunas fixas: **0 KM** | **Seminovos**.
-- O aprovador confere a avaria e **define o valor da diária** (sugestão: escolher de uma tabela de tarifas em Configurações, com ajuste manual).
+- O aprovador confere a avaria e **digita o valor da diária** — cada carro tem seu valor, **sem tabela de tarifas** (decidido em 28/11/2026).
 - Só depois de aprovado o veículo conta como "no pátio".
-- *A definir:* o que acontece quando o aprovador encontra um erro (corrige ele mesmo ou devolve à portaria).
+- Entrada errada: o aprovador **cancela** com motivo obrigatório (não é apagada; fica no histórico) e a portaria registra de novo (confirmado em 28/11/2026).
 
 ### Veículos (ficha por placa)
 - Busca por placa. Ficha com **todo o histórico**: estadias, avarias/fotos, aprovações, mudanças de diária, orçamentos, saídas, valores.
-- **Registrar saída** (botão na ficha): **como o carro saiu** (obrigatório) e **condutor** (opcional). Data, hora e operador gravados automaticamente.
-- Sugestão: não permitir saída de veículo ainda não aprovado.
+- **Registrar saída** (botão na ficha): **como o carro saiu** (obrigatório, **texto livre**) e **condutor** (opcional). Data, hora e operador gravados automaticamente.
+- Saída só de veículo aprovado (o banco já bloqueia).
 
 ### Oficina (orçamentos)
 - Placa escolhida entre os veículos no pátio; **modelo digitado só aqui**.
@@ -104,7 +101,7 @@ Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha
 
 ### Programações, Relatórios, Usuários, Configurações
 - Permanecem. **Programações:** função a definir (Lavagem e Retiradas saíram).
-- Configurações: tabela de tarifas de diária, carência (3 dias).
+- Configurações: carência (3 dias). Tabela de tarifas **não será usada** (diária digitada por carro).
 
 ## 6. Regra de cobrança das diárias (confirmada)
 
@@ -153,7 +150,4 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 
 - Arquivo original do logo.
 - Função da aba Programações.
-- O que fazer quando a aprovação encontra erro na entrada.
-- Opções de "como o carro saiu" (texto livre ou lista).
-- Tabela de tarifas de diária (valores).
 - Definição dos perfis de acesso.

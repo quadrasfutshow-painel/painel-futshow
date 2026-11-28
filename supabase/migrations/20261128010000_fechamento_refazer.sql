@@ -2,12 +2,12 @@
 -- Financeiro: permite REFAZER um fechamento ainda não enviado
 -- (o painel só apaga as linhas de um fechamento na situação "gerado";
 --  depois de "enviado", nada é alterado).
--- Rodar UMA vez: SQL Editor > New query > colar > Run.
+-- Rodar no SQL Editor > New query > colar > Run (pode rodar de novo sem erro).
 -- =====================================================================
 grant delete on public.fechamento_itens to authenticated;
 
 -- Garantia no próprio banco: linhas de fechamento já enviado não podem ser apagadas nem alteradas.
-create function public.proteger_fechamento_enviado()
+create or replace function public.proteger_fechamento_enviado()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -24,6 +24,7 @@ $$;
 
 revoke execute on function public.proteger_fechamento_enviado() from public, anon, authenticated;
 
+drop trigger if exists proteger_fechamento_enviado on public.fechamento_itens;
 create trigger proteger_fechamento_enviado
   before insert or update or delete on public.fechamento_itens
   for each row execute function public.proteger_fechamento_enviado();

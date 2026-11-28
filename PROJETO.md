@@ -156,10 +156,10 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 
 - Hoje há **pouco mais de 500 carros no pátio**, já com diária correndo e valores definidos; as **datas de entrada são conhecidas**.
 - No fim da construção, o usuário fará um **inventário no dia** para cadastrar **todos** os carros.
-- Proposta: **importação em lote por planilha** (placa, categoria, data de entrada, valor da diária, avaria/observações),
-  com conferência antes de gravar (placas inválidas, repetidas) — os carros entram já como "no pátio" (aprovados),
-  com a diária valendo desde a data de entrada.
-- A definir: formato da planilha atual; a partir de qual mês o sistema passa a gerar o fechamento
+- **Decisão (28/11/2026): cadastro manual**, carro a carro, pelas telas normais (sem importação por planilha):
+  Entradas com a **data de entrada original** (o campo aceita datas passadas) → Aprovação com o valor da diária
+  (vale desde a data de entrada).
+- A definir: a partir de qual mês o sistema passa a gerar o fechamento
   (meses anteriores já cobrados no processo antigo não devem ser recalculados).
 
 ## 10. Pendências

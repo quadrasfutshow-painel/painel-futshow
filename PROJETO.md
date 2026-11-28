@@ -3,10 +3,10 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapas 4 a 7 testadas pelo usuário (Entradas, Aprovação, Veículos, Orçamentos,
-> Oficina, PDF e Financeiro com fechamento mensal e Excel). Próximo: analisar a planilha atual de fechamento do
-> usuário e comparar com o painel; depois Dashboard, Usuários, Programações, Relatórios e Configurações.
-> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128010000).
+> **Status (28/11/2026):** etapas 4 a 7 + Programações testadas (Entradas, Aprovação, Veículos, Orçamentos,
+> Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
+> Próximo: Dashboard, Usuários (perfis), Relatórios e Configurações.
+> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128020000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
@@ -54,7 +54,7 @@ Cliente único por enquanto: **Stellantis** (campo "empresa" interno, já preenc
 2. Entradas (portaria)
 3. Aprovação
 4. Veículos (ficha por placa)
-5. Programações
+5. Programações (agenda de retiradas — construída em 28/11/2026)
 6. Orçamentos (criada em 28/11/2026 a pedido do usuário)
 7. Oficina (carros com orçamento aprovado)
 8. Financeiro
@@ -109,7 +109,13 @@ Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Ser
 - Reflete o novo fluxo: no pátio (0 KM / Seminovo), entradas hoje, aguardando aprovação, orçamentos abertos, saídas hoje, previsão do mês.
 
 ### Programações, Relatórios, Usuários, Configurações
-- Permanecem. **Programações:** função a definir (Lavagem e Retiradas saíram).
+- Permanecem.
+- **Programações = agenda de retiradas** (substitui a planilha AGENDAMENTOS e a lista de lavagem):
+  agenda por dia; placa do pátio, data, hora, quem retira (sugestões), observação, "precisa de preparo/lavagem".
+  Ações: **Retirado** (registra a saída do pátio já preenchida), **Não retirou** (vai para Pendentes),
+  **Reagendar**, **Trocar carro** (mesmo horário, outra placa) e **Cancelar** — todas com motivo e histórico.
+  Lista de preparo de hoje/amanhã com "Preparo feito"; impressão da agenda do dia; aviso na ficha do veículo.
+  Um agendamento em aberto por carro. Sem regra de horário para seminovos (decidido em 28/11/2026).
 - Configurações: carência (3 dias). Tabela de tarifas **não será usada** (diária digitada por carro).
 
 ## 6. Regra de cobrança das diárias (confirmada)
@@ -151,7 +157,7 @@ Exemplos:
 7. [x] Financeiro: cálculo de diárias + fechamento mensal em Excel (um fechamento por mês com todas as placas;
    cada mês cobra só os próprios dias; "gerado" pode ser refeito, "enviado" fica travado no banco).
 8. [ ] Dashboard.
-9. [ ] Programações, Relatórios, Usuários (perfis), Configurações.
+9. [ ] Relatórios, Usuários (perfis), Configurações. *(Programações: [x] feito em 28/11/2026)*
 10. [ ] Teste com a equipe no celular, ajustes, backup.
 
 Cada etapa: construir → usuário testa → ajustar → publicar com autorização.

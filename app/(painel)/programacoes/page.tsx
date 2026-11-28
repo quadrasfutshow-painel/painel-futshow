@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -43,6 +44,8 @@ const paraAgendamento = (l: Linha): Agendamento => ({
 });
 
 export default async function Programacoes({ searchParams }: PageProps<"/programacoes">) {
+  const acesso = await exigirTela("programacoes");
+  void acesso;
   const { data: pedida } = await searchParams;
   const hoje = dataSP();
   const dia = typeof pedida === "string" && /^\d{4}-\d{2}-\d{2}$/.test(pedida) ? pedida : hoje;

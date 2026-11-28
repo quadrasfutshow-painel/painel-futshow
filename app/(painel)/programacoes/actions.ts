@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDia } from "@/lib/datas";
@@ -47,6 +49,7 @@ export type DadosAgendamento = {
 };
 
 export async function criarAgendamento(dados: DadosAgendamento): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!dados.estadiaId) return { ok: false, erro: "Escolha o veículo." };
   if (!DATA.test(dados.data)) return { ok: false, erro: "Data inválida." };
   if (dados.hora && !HORA.test(dados.hora)) return { ok: false, erro: "Hora inválida." };
@@ -73,6 +76,7 @@ export async function criarAgendamento(dados: DadosAgendamento): Promise<Resulta
 
 // Carro retirado: registra a saída do pátio (a saída marca o agendamento como "retirado").
 export async function confirmarRetirada(id: string, dados: DadosSaida): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase } = await usuarioAtual();
   const { data: ag } = await supabase
     .from("agendamentos")
@@ -90,6 +94,7 @@ export async function confirmarRetirada(id: string, dados: DadosSaida): Promise<
 }
 
 export async function naoRetirou(id: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId, email } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
   const historico = await anotar(supabase, id, email, `não retirou${motivo.trim() ? ` (${motivo.trim()})` : ""}`);
@@ -106,6 +111,7 @@ export async function naoRetirou(id: string, motivo: string): Promise<Resultado>
 }
 
 export async function reagendar(id: string, novaData: string, novaHora: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!DATA.test(novaData)) return { ok: false, erro: "Data inválida." };
   if (novaHora && !HORA.test(novaHora)) return { ok: false, erro: "Hora inválida." };
   if (novaData < dataSP()) return { ok: false, erro: "A nova data não pode ser no passado." };
@@ -136,6 +142,7 @@ export async function reagendar(id: string, novaData: string, novaHora: string, 
 
 // Troca o carro (placa) do agendamento, mantendo data, hora e quem retira.
 export async function trocarVeiculo(id: string, novaEstadiaId: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!novaEstadiaId) return { ok: false, erro: "Escolha o novo veículo." };
   if (!motivo.trim()) return { ok: false, erro: "Informe o motivo." };
 
@@ -165,6 +172,7 @@ export async function trocarVeiculo(id: string, novaEstadiaId: string, motivo: s
 }
 
 export async function cancelarAgendamento(id: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!motivo.trim()) return { ok: false, erro: "Informe o motivo do cancelamento." };
   const { supabase, usuarioId, email } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
@@ -182,6 +190,7 @@ export async function cancelarAgendamento(id: string, motivo: string): Promise<R
 }
 
 export async function marcarPreparo(id: string, feito: boolean): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
   const { error } = await supabase

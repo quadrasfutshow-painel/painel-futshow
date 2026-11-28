@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Pencil, Printer } from "lucide-react";
@@ -8,6 +9,8 @@ import { COR_SITUACAO_ORCAMENTO, NOME_SITUACAO_ORCAMENTO } from "@/lib/tipos";
 import { AcoesOrcamento } from "./acoes-orcamento";
 
 export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[id]">) {
+  const acesso = await exigirTela("orcamentos");
+  void acesso;
   const { id } = await params;
   const o = await carregarOrcamento(id);
   if (!o) notFound();

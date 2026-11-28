@@ -1,8 +1,11 @@
+import { exigirTela } from "@/lib/acesso";
 import { notFound, redirect } from "next/navigation";
 import { carregarOrcamento } from "@/lib/orcamento";
 import { FormOrcamento } from "../../form-orcamento";
 
 export default async function EditarOrcamento({ params }: PageProps<"/orcamentos/[id]/editar">) {
+  const acesso = await exigirTela("orcamentos");
+  void acesso;
   const { id } = await params;
   const o = await carregarOrcamento(id);
   if (!o) notFound();

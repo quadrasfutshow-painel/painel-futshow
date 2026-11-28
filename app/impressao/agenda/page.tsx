@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Image from "next/image";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDia } from "@/lib/datas";
@@ -19,6 +20,8 @@ type Linha = {
 
 // Folha da agenda do dia para a portaria (retiradas em aberto, por horário).
 export default async function ImprimirAgenda({ searchParams }: PageProps<"/impressao/agenda">) {
+  const acesso = await exigirTela("programacoes");
+  void acesso;
   const { data: pedida } = await searchParams;
   const dia = typeof pedida === "string" && /^\d{4}-\d{2}-\d{2}$/.test(pedida) ? pedida : dataSP();
   const supabase = await criarClienteServidor();

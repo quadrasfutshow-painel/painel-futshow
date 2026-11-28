@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -16,6 +17,8 @@ import { NOME_CATEGORIA } from "@/lib/tipos";
 import { AcoesFechamento } from "./acoes-fechamento";
 
 export default async function Financeiro({ searchParams }: PageProps<"/financeiro">) {
+  const acesso = await exigirTela("financeiro");
+  void acesso;
   const { mes: pedido } = await searchParams;
   const atual = mesAtual();
   const mes = mesValido(pedido) && pedido <= atual ? pedido : atual;

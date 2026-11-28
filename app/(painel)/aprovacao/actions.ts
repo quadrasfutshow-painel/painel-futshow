@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP } from "@/lib/datas";
@@ -13,6 +15,7 @@ async function usuarioAtual() {
 
 // Aprova a entrada: o veículo passa a "no pátio" e a diária vale desde o dia da entrada.
 export async function aprovarEntrada(estadiaId: string, valor: number): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["aprovacao"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!Number.isFinite(valor) || valor <= 0 || valor > 100_000) {
     return { ok: false, erro: "Informe um valor de diária válido." };
   }
@@ -55,6 +58,7 @@ export async function aprovarEntrada(estadiaId: string, valor: number): Promise<
 
 // Cancela uma entrada registrada por engano (nada é apagado; fica no histórico).
 export async function cancelarEntrada(estadiaId: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["aprovacao"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const texto = motivo.trim();
   if (!texto) return { ok: false, erro: "Informe o motivo do cancelamento." };
 

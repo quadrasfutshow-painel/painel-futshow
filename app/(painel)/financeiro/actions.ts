@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { calcularResumoDoMes, mesAtual, mesValido } from "@/lib/financeiro";
@@ -13,6 +15,7 @@ async function usuarioAtual() {
 
 // Gera (ou refaz, se ainda não enviado) o fechamento do mês: grava uma "foto" dos valores calculados.
 export async function gerarFechamento(mes: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["financeiro"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!mesValido(mes)) return { ok: false, erro: "Mês inválido." };
   if (mes >= mesAtual()) return { ok: false, erro: "Só é possível fechar um mês que já terminou." };
 
@@ -77,6 +80,7 @@ export async function gerarFechamento(mes: string): Promise<Resultado> {
 
 // Marca o fechamento como enviado à empresa: a partir daí ele fica travado.
 export async function marcarEnviado(mes: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["financeiro"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!mesValido(mes)) return { ok: false, erro: "Mês inválido." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };

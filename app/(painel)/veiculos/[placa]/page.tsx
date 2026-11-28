@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft } from "lucide-react";
@@ -50,6 +51,8 @@ const COR_SITUACAO: Record<Situacao, string> = {
 };
 
 export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[placa]">) {
+  const acesso = await exigirTela("veiculos");
+  void acesso;
   const { placa: bruta } = await params;
   const placa = normalizarPlaca(decodeURIComponent(bruta));
   const supabase = await criarClienteServidor();
@@ -178,7 +181,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
                 </p>
               )}
 
-              {diarias.length > 0 && (
+              {acesso.verValores && diarias.length > 0 && (
                 <div className="mt-3">
                   <p className="mb-1 text-xs text-suave">Valor da diária</p>
                   <ul className="space-y-1 text-sm">
@@ -205,7 +208,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
                         <li key={o.id}>
                           <Link href={`/orcamentos/${o.id}`} className="flex flex-wrap items-center gap-2 hover:text-marca">
                             <span className="text-suave">{formatarDia(o.data)}</span>
-                            <span className="font-semibold">
+                            <span className={`font-semibold ${acesso.verValores ? "" : "hidden"}`}>
                               {formatarDinheiro(
                                 o.orcamento_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0),
                               )}
@@ -234,6 +237,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
                   placa={veiculo.placa}
                   entradaDia={dataSP(new Date(e.entrada_em))}
                   diariaAtual={diarias.length ? Number(diarias[diarias.length - 1].valor) : null}
+                  podeAlterarDiaria={acesso.verValores}
                   servicoPendente={e.orcamentos.some((o) => o.situacao === "aprovado")}
                 />
               )}

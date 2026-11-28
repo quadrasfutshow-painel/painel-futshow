@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { diasNoPatio, formatarDataHora, formatarDinheiro } from "@/lib/datas";
@@ -17,6 +18,8 @@ type Linha = {
 
 // Oficina: carros com orçamento aprovado, do "aguardando terminar" até o pagamento.
 export default async function Oficina() {
+  const acesso = await exigirTela("oficina");
+  void acesso;
   const supabase = await criarClienteServidor();
   const campos =
     "id, modelo, situacao, aprovado_em, concluido_em, pago_em, estadias(veiculos(placa)), orcamento_itens(quantidade, descricao, valor_unitario)";

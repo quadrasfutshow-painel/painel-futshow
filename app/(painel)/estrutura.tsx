@@ -11,13 +11,16 @@ import { sair } from "@/app/login/actions";
 // Estrutura de todas as telas do painel: menu lateral (gaveta no celular) + cabeçalho.
 export function Estrutura({
   usuario,
+  liberadas,
   children,
 }: {
   usuario: string;
+  liberadas: string[]; // endereços das telas que esta pessoa pode usar
   children: React.ReactNode;
 }) {
   const [aberto, setAberto] = useState(false);
   const pathname = usePathname();
+  const itens = menu.filter((m) => liberadas.includes(m.href));
   const atual = menu.find((m) => (m.href === "/" ? pathname === "/" : pathname.startsWith(m.href)));
 
   return (
@@ -52,7 +55,7 @@ export function Estrutura({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-2 py-3">
-          {menu.map((item) => {
+          {itens.map((item) => {
             const ativo = item === atual;
             const Icone = item.icone;
             return (

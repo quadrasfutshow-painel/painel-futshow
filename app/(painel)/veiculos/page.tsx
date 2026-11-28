@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Search } from "lucide-react";
@@ -15,6 +16,8 @@ type NoPatio = {
 };
 
 export default async function Veiculos({ searchParams }: PageProps<"/veiculos">) {
+  const acesso = await exigirTela("veiculos");
+  void acesso;
   const { placa: busca } = await searchParams;
   const termo = normalizarPlaca(typeof busca === "string" ? busca : "");
   const supabase = await criarClienteServidor();
@@ -109,7 +112,7 @@ export default async function Veiculos({ searchParams }: PageProps<"/veiculos">)
                       <span className={dias > 3 ? "text-marca" : "text-suave"}>
                         {dias} {dias === 1 ? "dia" : "dias"}
                       </span>
-                      {valor !== undefined && <span>{formatarDinheiro(Number(valor))}/dia</span>}
+                      {acesso.verValores && valor !== undefined && <span>{formatarDinheiro(Number(valor))}/dia</span>}
                     </span>
                   </Link>
                 </li>

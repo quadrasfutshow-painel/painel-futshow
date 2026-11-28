@@ -13,7 +13,9 @@ export function AcoesEstadia({
   entradaDia,
   diariaAtual,
   servicoPendente = false,
+  podeAlterarDiaria = true,
 }: {
+  podeAlterarDiaria?: boolean; // só quem pode ver valores
   estadiaId: string;
   placa: string;
   entradaDia: string;
@@ -76,12 +78,14 @@ export function AcoesEstadia({
         >
           Registrar saída
         </button>
-        <button
-          onClick={() => abrir("diaria")}
-          className="rounded-lg border border-borda px-4 py-2.5 text-sm hover:border-marca"
-        >
-          Alterar diária
-        </button>
+        {podeAlterarDiaria && (
+          <button
+            onClick={() => abrir("diaria")}
+            className="rounded-lg border border-borda px-4 py-2.5 text-sm hover:border-marca"
+          >
+            Alterar diária
+          </button>
+        )}
       </div>
     );
   }

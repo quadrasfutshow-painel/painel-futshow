@@ -1,8 +1,11 @@
+import { exigirTela } from "@/lib/acesso";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import type { EstadiaComVeiculo, Tarifa } from "@/lib/tipos";
 import { PainelAprovacao, type Pendente } from "./painel-aprovacao";
 
 export default async function Aprovacao() {
+  const acesso = await exigirTela("aprovacao");
+  void acesso;
   const supabase = await criarClienteServidor();
 
   const [{ data: estadias }, { data: tarifas }] = await Promise.all([

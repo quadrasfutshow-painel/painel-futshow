@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { normalizarPlaca, placaValida } from "@/lib/placa";
@@ -18,6 +20,7 @@ export type DadosEntrada = {
 export async function registrarEntrada(
   dados: DadosEntrada,
 ): Promise<Resultado<{ estadiaId: string; placa: string }>> {
+  if (!(await podeUsarAlguma(["entradas"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const placa = normalizarPlaca(dados.placa);
   if (!placaValida(placa)) {
     return { ok: false, erro: "Placa inválida. Use o formato ABC1D23 (Mercosul) ou ABC-1234 (antiga)." };

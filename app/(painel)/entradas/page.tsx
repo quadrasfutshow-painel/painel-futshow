@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { formatarHora, inicioDoDiaISO } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
@@ -5,6 +6,8 @@ import { NOME_CATEGORIA, NOME_SITUACAO, type EstadiaComVeiculo } from "@/lib/tip
 import { FormEntrada } from "./form-entrada";
 
 export default async function Entradas() {
+  const acesso = await exigirTela("entradas");
+  void acesso;
   const supabase = await criarClienteServidor();
   const { data } = await supabase
     .from("estadias")

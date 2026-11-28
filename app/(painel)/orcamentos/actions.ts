@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP } from "@/lib/datas";
@@ -29,6 +31,7 @@ export type DadosOrcamento = {
 
 // Cria ou atualiza um orçamento (só enquanto estiver "aberto").
 export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<{ id: string }>> {
+  if (!(await podeUsarAlguma(["orcamentos"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!dados.estadiaId) return { ok: false, erro: "Escolha o veículo." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data)) return { ok: false, erro: "Data inválida." };
   if (dados.data > dataSP()) return { ok: false, erro: "A data não pode estar no futuro." };
@@ -94,6 +97,7 @@ export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<
 
 // Aprovado: o carro passa para a Oficina ("em oficina, aguardando terminar").
 export async function aprovarOrcamento(id: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 
@@ -113,6 +117,7 @@ export async function aprovarOrcamento(id: string): Promise<Resultado> {
 
 // Cancelado (aberto ou em oficina). Nada é apagado; o motivo fica nas observações.
 export async function cancelarOrcamento(id: string, motivo: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const texto = motivo.trim();
   if (!texto) return { ok: false, erro: "Informe o motivo do cancelamento." };
 
@@ -138,6 +143,7 @@ export async function cancelarOrcamento(id: string, motivo: string): Promise<Res
 
 // Oficina: serviço terminado → aguardando pagamento.
 export async function concluirServico(id: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 
@@ -157,6 +163,7 @@ export async function concluirServico(id: string): Promise<Resultado> {
 
 // Oficina: pagamento recebido.
 export async function marcarPago(id: string): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 

@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -27,6 +28,8 @@ const FILTROS: { valor: SituacaoOrcamento | "todos"; nome: string }[] = [
 ];
 
 export default async function Orcamentos({ searchParams }: PageProps<"/orcamentos">) {
+  const acesso = await exigirTela("orcamentos");
+  void acesso;
   const { situacao } = await searchParams;
   const filtro = FILTROS.some((f) => f.valor === situacao) ? (situacao as string) : "aberto";
   const supabase = await criarClienteServidor();

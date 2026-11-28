@@ -12,13 +12,14 @@ export function FormLogin() {
     <form action={acao} className="space-y-4">
       <div>
         <label htmlFor="email" className="mb-1 block text-sm text-suave">
-          E-mail
+          Usuário ou e-mail
         </label>
         <input
           id="email"
           name="email"
-          type="email"
-          autoComplete="email"
+          type="text"
+          autoCapitalize="none"
+          autoComplete="username"
           required
           className="w-full rounded-lg border border-borda bg-fundo px-3 py-2.5 text-base outline-none focus:border-marca"
         />

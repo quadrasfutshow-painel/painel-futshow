@@ -1,5 +1,7 @@
 "use server";
 
+import { podeUsarAlguma } from "@/lib/acesso";
+
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, inputParaISO } from "@/lib/datas";
@@ -25,6 +27,7 @@ export type DadosSaida = {
 
 // Registra a saída: o veículo deixa o pátio. Data, hora e responsável ficam gravados.
 export async function registrarSaida(estadiaId: string, placa: string, dados: DadosSaida): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["veiculos", "programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const como = dados.como.trim();
   if (!como) return { ok: false, erro: "Informe como o carro saiu." };
   const saidaEm = inputParaISO(dados.saida);
@@ -75,6 +78,7 @@ export async function alterarDiaria(
   valor: number,
   aPartirDe: string, // "2026-11-28"
 ): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["veiculos", "aprovacao", "financeiro"], true))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!Number.isFinite(valor) || valor <= 0 || valor > 100_000) {
     return { ok: false, erro: "Informe um valor de diária válido." };
   }

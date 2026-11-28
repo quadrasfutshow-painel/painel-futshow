@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import { criarClienteServidor } from "@/lib/supabase/server";
+import { podeUsarAlguma } from "@/lib/acesso";
 import { calcularResumoDoMes, lerFechamento, mesAtual, mesValido, nomeDoMes } from "@/lib/financeiro";
 import { formatarDia } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
@@ -10,6 +11,7 @@ export async function GET(request: Request) {
   const supabase = await criarClienteServidor();
   const { data: sessao } = await supabase.auth.getClaims();
   if (!sessao?.claims) return new Response("Não autorizado", { status: 401 });
+  if (!(await podeUsarAlguma(["financeiro"]))) return new Response("Sem permissão", { status: 403 });
 
   const mes = new URL(request.url).searchParams.get("mes");
   if (!mesValido(mes) || mes > mesAtual()) return new Response("Mês inválido", { status: 400 });

@@ -1,3 +1,4 @@
+import { exigirTela } from "@/lib/acesso";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { carregarOrcamento } from "@/lib/orcamento";
@@ -9,6 +10,8 @@ export const metadata = { title: "Orçamento | Guinas Park" };
 
 // Folha no modelo da planilha de orçamentos da Guinas Park. "Salvar como PDF" na janela de impressão.
 export default async function ImprimirOrcamento({ params }: PageProps<"/impressao/orcamento/[id]">) {
+  const acesso = await exigirTela("orcamentos");
+  void acesso;
   const { id } = await params;
   const o = await carregarOrcamento(id);
   if (!o) notFound();

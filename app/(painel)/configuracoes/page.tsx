@@ -1,6 +1,9 @@
+import { exigirTela } from "@/lib/acesso";
 import { EmConstrucao } from "../em-construcao";
 
-export default function Configuracoes() {
+export default async function Configuracoes() {
+  const acesso = await exigirTela("configuracoes");
+  void acesso;
   return (
     <EmConstrucao
       etapa={9}

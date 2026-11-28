@@ -3,8 +3,9 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapas 4 (Entradas + Aprovação) e 5 (Veículos: lista do pátio, busca, ficha por placa,
-> registrar saída, alterar diária) testadas pelo usuário. Próxima: etapa 6 (Oficina: orçamentos + PDF).
+> **Status (28/11/2026):** etapas 4, 5 e 6 testadas pelo usuário (Entradas, Aprovação, Veículos, Orçamentos,
+> Oficina e PDF do orçamento). Próxima: etapa 7 (Financeiro: cálculo de diárias + fechamento mensal em Excel).
+> Banco: rodar as migrations em ordem (`supabase/migrations/`); a de 28/11 (orçamentos x oficina) já foi rodada.
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
@@ -52,11 +53,12 @@ Cliente único por enquanto: **Stellantis** (campo "empresa" interno, já preenc
 3. Aprovação
 4. Veículos (ficha por placa)
 5. Programações
-6. Oficina
-7. Financeiro
-8. Relatórios
-9. Usuários
-10. Configurações
+6. Orçamentos (criada em 28/11/2026 a pedido do usuário)
+7. Oficina (carros com orçamento aprovado)
+8. Financeiro
+9. Relatórios
+10. Usuários
+11. Configurações
 
 Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha do veículo).
 
@@ -84,13 +86,16 @@ Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha
 - **Registrar saída** (botão na ficha): **como o carro saiu** (obrigatório, **texto livre**) e **condutor** (opcional). Data, hora e operador gravados automaticamente.
 - Saída só de veículo aprovado (o banco já bloqueia).
 
-### Oficina (orçamentos)
-- Placa escolhida entre os veículos no pátio; **modelo digitado só aqui**.
-- Lista única de **serviços**, linha a linha: quantidade (padrão 1), descrição, valor unitário. Total da linha = quantidade × valor.
-- **Total geral somado automaticamente.**
-- Gera **PDF no modelo atual**: cabeçalho com logo e endereço da Guinas Park, Cliente, Data, Veículo (placa + modelo), Serviços, Total geral.
+### Orçamentos e Oficina (separados em 28/11/2026)
+Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Serviço concluído → Pago**; Aberto/Aprovado → Cancelado (motivo obrigatório).
+- **Orçamentos:** placa escolhida entre os veículos no pátio; **modelo digitado só aqui**. Serviços linha a linha:
+  quantidade (padrão 1), descrição, valor unitário; **total somado automaticamente** (calculado pelo banco).
+  Editável só enquanto aberto. **PDF no modelo da planilha** (faixa preta com logo e endereço, Cliente, Data, Veículo, Serviços, Total geral) — impressão do navegador → "Salvar como PDF".
+- **Oficina:** só carros com orçamento aprovado — "Em oficina · aguardando terminar" (com dias na oficina) → "Concluídos · aguardando pagamento" → "Pagos recentemente". O pagamento é marcado aqui.
+- Saída do pátio com serviço ainda em oficina: **aviso, sem bloquear**.
 - Cobrança **no mesmo dia** (não entra no fechamento mensal de diárias).
-- Observação: a planilha de exemplo atual soma errado (R$ 150 + 250 + 250 = R$ 650, mas mostra R$ 250).
+- No formulário: Tab segue Qtd → Descrição → Valor; Enter no valor abre nova linha.
+- **Futuro — nota fiscal:** ligar cada orçamento à emissão da nota fiscal. Por enquanto o usuário emite **manualmente** no site do governo até o processo estar 100% confiável; depois avaliar automação (ver seção 7 do contexto antigo: confirmar NF-e x NFS-e com a contabilidade, certificado digital só no servidor).
 
 ### Financeiro
 - Histórico de cobrança por placa.
@@ -139,7 +144,7 @@ Exemplos:
 3. [x] Layout (tema escuro, logo, menu, celular) + login + banco Supabase. Variáveis do Supabase configuradas na Vercel (Production e Preview).
 4. [x] Entradas + Aprovação.
 5. [x] Veículos: ficha por placa, histórico, registrar saída e alterar diária.
-6. [ ] Oficina: orçamentos + PDF.
+6. [x] Orçamentos + Oficina + PDF.
 7. [ ] Financeiro: cálculo de diárias + fechamento mensal em Excel.
 8. [ ] Dashboard.
 9. [ ] Programações, Relatórios, Usuários (perfis), Configurações.

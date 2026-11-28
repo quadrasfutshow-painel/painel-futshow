@@ -3,8 +3,9 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapa 4 (Entradas + Aprovação) testada e **publicada**. Banco zerado para o uso real.
-> Próxima: etapa 5 (Veículos: ficha por placa + registrar saída).
+> **Status (28/11/2026):** etapas 4 (Entradas + Aprovação) e 5 (Veículos: lista do pátio, busca, ficha por placa,
+> registrar saída, alterar diária) testadas pelo usuário. Próxima: etapa 6 (Oficina: orçamentos + PDF).
+> Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
 
@@ -137,7 +138,7 @@ Exemplos:
 2. [x] Regras levantadas (esta página).
 3. [x] Layout (tema escuro, logo, menu, celular) + login + banco Supabase. Variáveis do Supabase configuradas na Vercel (Production e Preview).
 4. [x] Entradas + Aprovação.
-5. [ ] Veículos: ficha por placa, histórico e registrar saída.
+5. [x] Veículos: ficha por placa, histórico, registrar saída e alterar diária.
 6. [ ] Oficina: orçamentos + PDF.
 7. [ ] Financeiro: cálculo de diárias + fechamento mensal em Excel.
 8. [ ] Dashboard.

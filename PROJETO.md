@@ -159,8 +159,12 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - **Decisão (28/11/2026): cadastro manual**, carro a carro, pelas telas normais (sem importação por planilha):
   Entradas com a **data de entrada original** (o campo aceita datas passadas) → Aprovação com o valor da diária
   (vale desde a data de entrada).
-- A definir: a partir de qual mês o sistema passa a gerar o fechamento
-  (meses anteriores já cobrados no processo antigo não devem ser recalculados).
+- **Cronograma (28/11/2026):** **dezembro/2026** = todos os testes possíveis + cadastro de todos os veículos
+  (inventário); **janeiro/2027 no máximo** = operação 100% pelo sistema.
+- Proposta de fechamento: o de **dezembro** (enviado na 1ª semana de janeiro) é gerado pelo sistema **em paralelo**
+  com o processo antigo, para comparar os valores; o primeiro fechamento **oficial** pelo sistema é o de **janeiro**.
+- ⚠️ Depois que o inventário real começar, **não usar mais** `zerar_dados_operacionais.sql`; testes só com placas `TST`
+  e `limpar_placas_teste.sql`.
 
 ## 10. Pendências
 

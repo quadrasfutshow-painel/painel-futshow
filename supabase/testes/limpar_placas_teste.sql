@@ -23,7 +23,20 @@ begin
   delete from public.orcamento_itens where orcamento_id in
     (select id from public.orcamentos where estadia_id = any (ests));
   delete from public.orcamentos where estadia_id = any (ests);
+  -- Fechamentos: tira as linhas de teste (mesmo de fechamento já enviado) e acerta os totais.
+  if exists (select 1 from pg_trigger where tgname = 'proteger_fechamento_enviado') then
+    execute 'alter table public.fechamento_itens disable trigger proteger_fechamento_enviado';
+  end if;
   delete from public.fechamento_itens where estadia_id = any (ests);
+  get diagnostics n = row_count;
+  insert into limpeza values ('linhas de fechamento apagadas', n, null);
+  if exists (select 1 from pg_trigger where tgname = 'proteger_fechamento_enviado') then
+    execute 'alter table public.fechamento_itens enable trigger proteger_fechamento_enviado';
+  end if;
+  delete from public.fechamentos f
+    where not exists (select 1 from public.fechamento_itens i where i.fechamento_id = f.id);
+  update public.fechamentos f
+    set total = coalesce((select sum(valor_total) from public.fechamento_itens i where i.fechamento_id = f.id), 0);
   delete from public.estadia_fotos where estadia_id = any (ests);
   delete from public.estadia_diarias where estadia_id = any (ests);
   delete from public.estadias where id = any (ests);

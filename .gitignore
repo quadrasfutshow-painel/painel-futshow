@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Planilhas do inventário (dados reais, não vão para o GitHub)
 inventario/
+
+# Apresentação exportada (PDF)
+apresentacao/

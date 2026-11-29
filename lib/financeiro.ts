@@ -2,6 +2,7 @@ import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { calcularMes, centavos, limitesDoMes, type Trecho } from "@/lib/diarias";
 import { dataSP } from "@/lib/datas";
+import { lerConfig } from "@/lib/config";
 import type { Categoria } from "@/lib/tipos";
 
 export type LinhaFechamento = {
@@ -78,8 +79,7 @@ export async function calcularResumoDoMes(mes: string): Promise<ResumoMes> {
   const emAndamento = mes === hoje.slice(0, 7);
   const ate = emAndamento ? hoje : fim;
 
-  const { data: conf } = await supabase.from("configuracoes").select("valor").eq("chave", "carencia_dias").maybeSingle();
-  const carencia = Number(conf?.valor ?? 3);
+  const { carencia } = await lerConfig();
 
   // Estadias aprovadas que encostam no mês (em páginas de 1000, por segurança).
   const proximoMes = new Date(`${fim}T00:00:00-03:00`).getTime() + 86_400_000;

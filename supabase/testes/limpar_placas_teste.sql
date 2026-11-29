@@ -11,10 +11,12 @@ do $$
 declare
   veics uuid[];
   ests uuid[];
+  orcs uuid[];
   n int;
 begin
   select coalesce(array_agg(id), '{}') into veics from public.veiculos where placa like 'TST%';
   select coalesce(array_agg(id), '{}') into ests from public.estadias where veiculo_id = any (veics);
+  select coalesce(array_agg(id), '{}') into orcs from public.orcamentos where estadia_id = any (ests);
 
   insert into limpeza
     select 'pastas_de_fotos', count(*)::int, string_agg(distinct split_part(caminho, '/', 1), ', ')
@@ -54,7 +56,9 @@ begin
   delete from public.auditoria
     where registro_id = any (select unnest(veics)::text union select unnest(ests)::text)
        or (depois ->> 'estadia_id')::text = any (select unnest(ests)::text)
-       or (antes ->> 'estadia_id')::text = any (select unnest(ests)::text);
+       or (antes ->> 'estadia_id')::text = any (select unnest(ests)::text)
+       or (depois ->> 'orcamento_id')::text = any (select unnest(orcs)::text)
+       or (antes ->> 'orcamento_id')::text = any (select unnest(orcs)::text);
   get diagnostics n = row_count;
   insert into limpeza values ('registros de auditoria apagados', n, null);
 end;

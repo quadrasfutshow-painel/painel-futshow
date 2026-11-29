@@ -2,6 +2,7 @@ import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, diasNoPatio, formatarDataHora, formatarDia, formatarDinheiro } from "@/lib/datas";
 import { centavos } from "@/lib/diarias";
+import { lerConfig } from "@/lib/config";
 import { NOME_CATEGORIA, NOME_SITUACAO_ORCAMENTO, type Categoria, type SituacaoOrcamento } from "@/lib/tipos";
 
 // ---------------------------------------------------------------------------
@@ -150,6 +151,7 @@ async function posicaoPatio(data: string): Promise<Relatorio> {
     .sort((x, y) => String(x.celulas[0]).localeCompare(String(y.celulas[0])));
 
   const aguardando = lista.filter((e) => e.situacao === "aguardando_aprovacao").length;
+  const { alertaDias } = await lerConfig();
   return {
     titulo: "Posição do pátio",
     filtro: data === hoje ? `agora (${formatarDia(data)})` : `fim do dia ${formatarDia(data)}`,
@@ -168,7 +170,7 @@ async function posicaoPatio(data: string): Promise<Relatorio> {
       { rotulo: "Carros no pátio", valor: String(lista.length) },
       { rotulo: "Por categoria", valor: porCategoria(lista) },
       { rotulo: "Com avaria", valor: String(lista.filter((e) => e.avaria).length) },
-      { rotulo: "Há mais de 30 dias", valor: String(linhas.filter((l) => l.dias > 30).length) },
+      { rotulo: `Há mais de ${alertaDias} dias`, valor: String(linhas.filter((l) => l.dias > alertaDias).length) },
       ...(aguardando ? [{ rotulo: "Aguardando aprovação", valor: String(aguardando) }] : []),
     ],
   };

@@ -5,6 +5,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDinheiro, inicioDoDiaISO } from "@/lib/datas";
 import { calcularResumoDoMes, mesAtual, nomeDoMes, oficinaPagaNoMes } from "@/lib/financeiro";
 import type { Tela } from "@/lib/telas";
+import { lerConfig } from "@/lib/config";
 
 const DIA = 86_400_000;
 
@@ -32,8 +33,9 @@ export default async function Dashboard() {
 
   const hoje = dataSP();
   const inicioHoje = inicioDoDiaISO();
-  // Entrou até o dia (hoje − 30) → mais de 30 dias no pátio (contando entrada e hoje).
-  const limite30 = new Date(Date.parse(inicioHoje) - 29 * DIA).toISOString();
+  // Entrou até o dia (hoje − X) → mais de X dias no pátio (contando entrada e hoje).
+  const { alertaDias } = await lerConfig();
+  const limite30 = new Date(Date.parse(inicioHoje) - (alertaDias - 1) * DIA).toISOString();
   const mes = mesAtual();
 
   const contar = (tabela: string) => supabase.from(tabela).select("id", { count: "exact", head: true });
@@ -95,7 +97,7 @@ export default async function Dashboard() {
             rotulo="Carros no pátio"
             valor={n(patio0km) + n(patioSemi)}
             detalhe={`${n(patio0km)} 0 KM · ${n(patioSemi)} seminovos`}
-            alerta={n(patio30) > 0 ? `${n(patio30)} há mais de 30 dias` : undefined}
+            alerta={n(patio30) > 0 ? `${n(patio30)} há mais de ${alertaDias} dias` : undefined}
             destaque
           />
         )}

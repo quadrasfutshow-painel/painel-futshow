@@ -7,7 +7,7 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 > Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
 > Usuários com telas liberadas por pessoa: feito, testado e publicado.
 > Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). 
-> Relatórios: feito e testado com placas TST (29/11). Próximo: Configurações.
+> Relatórios: feito e testado com placas TST (29/11). Configurações: feito (em teste, 29/11).
 > Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
@@ -122,6 +122,16 @@ Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Ser
 - **Retiradas** do período: situação, retirado em, preparo, histórico; retiradas no dia marcado, reagendadas, placa trocada.
 - Padrão: dia 1 do mês até hoje; máximo 1 ano por consulta. Sem "ver valores": somem diária e valores (tela e Excel).
 - Fechamento de diárias continua só no Financeiro.
+
+### Configurações (feito em 29/11/2026)
+- Código: `lib/config.ts` (lê da tabela `configuracoes`), tela em `app/(painel)/configuracoes/`.
+- **Carência** (`carencia_dias`, padrão 3, 0 a 30): pede confirmação; vale para a prévia e meses sem fechamento gerado.
+  Fechamentos já gerados não mudam.
+- **Aviso de carro parado** (`alerta_dias_patio`, padrão 30, 1 a 365): Dashboard e Posição do pátio.
+- Salvar grava só o que mudou. Tabela de tarifas: não usada.
+- **Histórico de alterações** (só administrador): lê a tabela `auditoria` (`lib/historico.ts`) e mostra em frases,
+  por período (padrão últimos 7 dias) e placa. Mostra até 300 linhas. "sistema" = feito pelo SQL Editor ou pelo
+  servidor com a chave secreta (ex.: criar/alterar usuários).
 
 ### Programações, Relatórios, Usuários, Configurações
 - Permanecem.

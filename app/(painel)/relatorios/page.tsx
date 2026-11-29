@@ -76,7 +76,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
             <thead className="bg-painel-2 text-left text-xs text-suave">
               <tr>
                 {rel.colunas.map((c) => (
-                  <th key={c.titulo} className={`px-3 py-2 font-medium ${alinhar(c)}`}>
+                  <th key={c.titulo} className={`whitespace-nowrap px-3 py-2 font-medium ${alinhar(c)}`}>
                     {c.titulo}
                   </th>
                 ))}

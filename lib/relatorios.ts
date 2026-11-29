@@ -90,7 +90,7 @@ export async function gerarRelatorio(f: Filtro): Promise<Relatorio> {
 const periodo = (de: string, ate: string) => `${formatarDia(de)} a ${formatarDia(ate)}`;
 const porCategoria = (lista: { categoria: Categoria }[]) => {
   const zero = lista.filter((e) => e.categoria === "0KM").length;
-  return `${zero} 0 KM · ${lista.length - zero} seminovos`;
+  return `0 KM: ${zero} · Seminovos: ${lista.length - zero}`;
 };
 
 // ---------------------------------------------------------------------------

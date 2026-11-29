@@ -227,7 +227,19 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   **Falta no painel:** guardar o **nº da OS do cliente** no orçamento (aparece na nota).
   **Conferir com a contabilidade:** a nota traz NBS 106043000 ("serviços de estacionamento") e local de prestação
   Belo Horizonte, enquanto o serviço é de manutenção feito em São Paulo.
-  O usuário tem mais 2 ou 3 modelos preenchidos de forma diferente (ainda não enviados).
+- **Modelos 2 e 3 analisados (29/11/2026): NF-e de produto (DANFE modelo 55, série 1, SEFAZ-SP)**.
+  Emitente: **outro CNPJ**, GuinasPark Estacionamentos, Comércio e Serviços Ltda (31.553.156/0001-23, IE 119997289115),
+  Simples Nacional (CSOSN 0400, sem destaque de ICMS/IPI). Destinatário: Usecar Locadora (BH-MG, com IE).
+  Natureza "Venda", CFOP 6102 (venda interestadual), sem transporte, 1 duplicata com vencimento em 30 dias.
+  Itens com código do produto, NCM, unidade (L/UN), quantidade x valor unitário. Exemplos: combustível (OC 233357);
+  filtro de óleo, óleo do motor 4 L, filtro de ar do motor e filtro do ar-condicionado (OS 911440).
+  O nº da **OC/OS do cliente** vai em "Informações complementares"; a placa não aparece na nota.
+  **Consequência para o painel:** um orçamento pode gerar **duas notas** (peças/combustível → NF-e pela GuinasPark;
+  mão de obra → NFS-e pela Futshow), cada CNPJ com seu certificado. Falta no painel: cadastro de produtos
+  (código, NCM, unidade), quantidade x valor unitário nos itens, cadastro do pagador (CNPJ, IE, endereço) e o nº OC/OS.
+  **Conferir com a contabilidade:** NCM do óleo do motor (84133030 é bomba; óleo lubrificante costuma ser 2710.19.32),
+  NCM do filtro de cabine (84213100 é filtro de ar de motor) e se a venda de combustível precisa de tratamento próprio.
+  O usuário ainda vai enviar o orçamento que gerou cada nota.
 
 ## 11. Pendências
 

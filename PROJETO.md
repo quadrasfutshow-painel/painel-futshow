@@ -220,6 +220,14 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - **Emissão de notas fiscais** depois do orçamento aprovado pelo pagador (manutenção). Antes de construir: confirmar
   com a contabilidade NF-e x NFS-e, município/prefeitura, regime tributário, certificado digital (só no servidor)
   e se a emissão será por API de terceiro (ex.: emissores) ou manual com os dados prontos.
+- **Modelo 1 analisado (29/11/2026): NFS-e da Prefeitura de São Paulo** (com Identificador Nacional e página de IBS/CBS).
+  Prestador emitente: a empresa do CNPJ 28.771.680/0001-66 (razão social "Futshow Quadras Society"). Tomador: Stellantis Locadora (BH-MG).
+  Código do serviço 07471 (conserto/manutenção/pintura de veículos), ISS 5%; IBS 0,10% e CBS 0,90% sobre a base sem o ISS.
+  Discriminação = "OS - <nº da OS do cliente>", "VEÍCULO <placa>", linhas "item · descrição · valor" e os dados bancários.
+  **Falta no painel:** guardar o **nº da OS do cliente** no orçamento (aparece na nota).
+  **Conferir com a contabilidade:** a nota traz NBS 106043000 ("serviços de estacionamento") e local de prestação
+  Belo Horizonte, enquanto o serviço é de manutenção feito em São Paulo.
+  O usuário tem mais 2 ou 3 modelos preenchidos de forma diferente (ainda não enviados).
 
 ## 11. Pendências
 

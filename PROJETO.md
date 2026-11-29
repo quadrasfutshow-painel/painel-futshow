@@ -6,7 +6,8 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 > **Status (29/11/2026):** etapas 4 a 7 + Programações testadas (Entradas, Aprovação, Veículos, Orçamentos,
 > Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
 > Usuários com telas liberadas por pessoa: feito, testado e publicado.
-> Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). Próximo: Relatórios e Configurações.
+> Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). 
+> Relatórios: feito e testado com placas TST (29/11). Próximo: Configurações.
 > Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
@@ -113,6 +114,15 @@ Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Ser
   valores do mês (diárias até hoje e oficina paga — só com "ver valores") e lista das retiradas de hoje.
   Cada cartão só aparece para quem tem a tela correspondente liberada. Top 10 de carros mais antigos: descartado pelo usuário.
 
+### Relatórios (feito em 29/11/2026)
+- Código: `lib/relatorios.ts` (mesma estrutura gera a tela e o Excel em `/relatorios/excel`).
+- **Posição do pátio** numa data (fim do dia; hoje = agora): inclui "aguardando aprovação"; dias no pátio, avaria, diária vigente na data.
+- **Entradas e saídas** no período (saiu como, condutor, dias no pátio) com saldo.
+- **Orçamentos** do período (pela data do orçamento): valor e datas de aprovado/concluído/pago; totais por situação.
+- **Retiradas** do período: situação, retirado em, preparo, histórico; retiradas no dia marcado, reagendadas, placa trocada.
+- Padrão: dia 1 do mês até hoje; máximo 1 ano por consulta. Sem "ver valores": somem diária e valores (tela e Excel).
+- Fechamento de diárias continua só no Financeiro.
+
 ### Programações, Relatórios, Usuários, Configurações
 - Permanecem.
 - **Programações = agenda de retiradas** (substitui a planilha AGENDAMENTOS e a lista de lavagem):
@@ -171,7 +181,7 @@ Exemplos:
 7. [x] Financeiro: cálculo de diárias + fechamento mensal em Excel (um fechamento por mês com todas as placas;
    cada mês cobra só os próprios dias; "gerado" pode ser refeito, "enviado" fica travado no banco).
 8. [x] Dashboard.
-9. [ ] Relatórios, Usuários (perfis), Configurações. *(Programações: [x] feito em 28/11/2026)*
+9. [ ] Configurações. *(Programações [x] 28/11, Usuários [x] 28/11, Relatórios [x] 29/11/2026)*
 10. [ ] Teste com a equipe no celular, ajustes, backup.
 
 Cada etapa: construir → usuário testa → ajustar → publicar com autorização.

@@ -40,3 +40,7 @@ revoke execute on function public.criar_perfil() from public, anon, authenticate
 -- Segurança: ninguém altera permissões pelo navegador; só o servidor (chave secreta) mexe em perfis.
 revoke insert, update, delete on public.perfis from authenticated;
 grant select on public.perfis to authenticated;
+
+-- O servidor do painel (chave secreta = papel "service_role") precisa ler e gravar perfis.
+-- (O projeto foi criado sem liberar tabelas novas automaticamente, então a permissão é explícita.)
+grant select, insert, update on public.perfis to service_role;

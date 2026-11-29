@@ -200,9 +200,14 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 
 - Hoje há **pouco mais de 500 carros no pátio**, já com diária correndo e valores definidos; as **datas de entrada são conhecidas**.
 - No fim da construção, o usuário fará um **inventário no dia** para cadastrar **todos** os carros.
-- **Decisão (28/11/2026): cadastro manual**, carro a carro, pelas telas normais (sem importação por planilha):
-  Entradas com a **data de entrada original** (o campo aceita datas passadas) → Aprovação com o valor da diária
-  (vale desde a data de entrada).
+- ~~Decisão (28/11/2026): cadastro manual~~ → **mudou em 29/11/2026: importação por planilha.**
+  O usuário conta os carros a partir de 30/11/2026 e preenche `inventario/inventario-guinas-park.xlsx`
+  (pasta fora do GitHub, no `.gitignore`). Abas: **Veiculos** (placa, categoria, data de entrada original, hora,
+  diária, avaria, observações) e **Orcamentos abertos** (uma linha por item; mesmo Nº = mesmo orçamento; situação
+  Aberto / Em oficina / Concluído). Coluna "Conferência" avisa placa repetida, dado faltando e placa fora do inventário.
+  Linha 4 = exemplo (ignorar). Quando ele enviar: gerar um **SQL de importação** para ele revisar e rodar no SQL Editor
+  (veículo + estadia já aprovada "no_patio" com entrada original + diária vigente desde a entrada; orçamentos com itens
+  e situação/datas). Normalizar placa (maiúsculas, sem traço) e conferir duplicadas antes.
 - **Cronograma (28/11/2026):** **dezembro/2026** = todos os testes possíveis + cadastro de todos os veículos
   (inventário); **janeiro/2027 no máximo** = operação 100% pelo sistema.
 - Proposta de fechamento: o de **dezembro** (enviado na 1ª semana de janeiro) é gerado pelo sistema **em paralelo**
@@ -210,7 +215,13 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - ⚠️ Depois que o inventário real começar, **não usar mais** `zerar_dados_operacionais.sql`; testes só com placas `TST`
   e `limpar_placas_teste.sql`.
 
-## 10. Pendências
+## 10. Próximo desenvolvimento (informado em 29/11/2026)
+
+- **Emissão de notas fiscais** depois do orçamento aprovado pelo pagador (manutenção). Antes de construir: confirmar
+  com a contabilidade NF-e x NFS-e, município/prefeitura, regime tributário, certificado digital (só no servidor)
+  e se a emissão será por API de terceiro (ex.: emissores) ou manual com os dados prontos.
+
+## 11. Pendências
 
 - Arquivo original do logo.
 - Função da aba Programações.

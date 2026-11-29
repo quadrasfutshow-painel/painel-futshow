@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Planilhas do inventário (dados reais, não vão para o GitHub)
+inventario/

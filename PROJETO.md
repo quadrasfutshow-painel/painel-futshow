@@ -3,9 +3,10 @@
 Arquivo de estado do projeto: decisões tomadas e onde paramos.
 Atualizado a cada etapa, para que nada se perca entre conversas.
 
-> **Status (28/11/2026):** etapas 4 a 7 + Programações testadas (Entradas, Aprovação, Veículos, Orçamentos,
+> **Status (29/11/2026):** etapas 4 a 7 + Programações testadas (Entradas, Aprovação, Veículos, Orçamentos,
 > Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
-> Usuários com telas liberadas por pessoa: feito e testado. Próximo: Dashboard, Relatórios e Configurações.
+> Usuários com telas liberadas por pessoa: feito, testado e publicado.
+> Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). Próximo: Relatórios e Configurações.
 > Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
@@ -107,6 +108,10 @@ Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Ser
 
 ### Dashboard
 - Reflete o novo fluxo: no pátio (0 KM / Seminovo), entradas hoje, aguardando aprovação, orçamentos abertos, saídas hoje, previsão do mês.
+- Feito (29/11/2026): cartões de pátio (com aviso de carros há mais de 30 dias), entradas/saídas de hoje, aguardando aprovação,
+  retiradas programadas hoje (já saíram/faltam), orçamentos abertos, em oficina (+ concluídos aguardando pagamento),
+  valores do mês (diárias até hoje e oficina paga — só com "ver valores") e lista das retiradas de hoje.
+  Cada cartão só aparece para quem tem a tela correspondente liberada. Top 10 de carros mais antigos: descartado pelo usuário.
 
 ### Programações, Relatórios, Usuários, Configurações
 - Permanecem.
@@ -165,7 +170,7 @@ Exemplos:
 6. [x] Orçamentos + Oficina + PDF.
 7. [x] Financeiro: cálculo de diárias + fechamento mensal em Excel (um fechamento por mês com todas as placas;
    cada mês cobra só os próprios dias; "gerado" pode ser refeito, "enviado" fica travado no banco).
-8. [ ] Dashboard.
+8. [x] Dashboard.
 9. [ ] Relatórios, Usuários (perfis), Configurações. *(Programações: [x] feito em 28/11/2026)*
 10. [ ] Teste com a equipe no celular, ajustes, backup.
 

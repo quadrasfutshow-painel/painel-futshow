@@ -5,8 +5,8 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 
 > **Status (28/11/2026):** etapas 4 a 7 + Programações testadas (Entradas, Aprovação, Veículos, Orçamentos,
 > Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
-> Próximo: Dashboard, Usuários (perfis), Relatórios e Configurações.
-> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128020000).
+> Usuários com telas liberadas por pessoa: feito e testado. Próximo: Dashboard, Relatórios e Configurações.
+> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
@@ -140,9 +140,18 @@ Exemplos:
 
 ## 7. Usuários e acesso
 
-- **Login obrigatório** desde o início, com perfil administrador.
-- Toda ação registra **quem fez e quando**.
-- Perfis (Portaria, Aprovador, Oficina, Financeiro, Admin) serão definidos depois pelo usuário.
+- **Login obrigatório**; toda ação registra **quem fez e quando**.
+- **Aba Usuários (feita e testada em 28/11/2026):** o administrador cria cada acesso com nome, login
+  (`weslley` ou e-mail), **senha provisória** e as **telas liberadas** (caixinhas + atalhos Portaria, Aprovador,
+  Oficina, Financeiro, Tudo) e **"pode ver valores"**. No 1º acesso a pessoa cria a própria senha.
+  Senha esquecida = **Redefinir senha** (mesmo usuário, mesmo histórico). Saiu da empresa = **Desativar**
+  (bloqueia o login; nada é apagado). Não existe "apagar usuário".
+- Menu mostra só as telas liberadas; páginas e botões bloqueiam quem não tem a tela.
+- Sem "ver valores": a ficha do veículo esconde diárias e valores de orçamento.
+- O servidor usa a **chave secreta** do Supabase (`SUPABASE_SECRET_KEY`, só no `.env.local` e na Vercel — nunca
+  `NEXT_PUBLIC`, nunca no GitHub).
+- Limitação conhecida: as regras do banco (RLS) ainda liberam tudo para qualquer usuário logado; o bloqueio por
+  tela é feito pelo painel. Endurecer no banco depois, se necessário.
 
 ---
 

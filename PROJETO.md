@@ -7,7 +7,7 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 > Oficina, PDF, Financeiro e agenda de retiradas). Planilhas atuais analisadas (estoque, orçamentos, agendamentos).
 > Usuários com telas liberadas por pessoa: feito, testado e publicado.
 > Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). 
-> Relatórios: feito e testado com placas TST (29/11). Configurações: feito (em teste, 29/11).
+> Relatórios: feito e testado com placas TST (29/11). Configurações: feito e testado (29/11). Todas as 11 telas prontas.
 > Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
 > Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
@@ -191,7 +191,7 @@ Exemplos:
 7. [x] Financeiro: cálculo de diárias + fechamento mensal em Excel (um fechamento por mês com todas as placas;
    cada mês cobra só os próprios dias; "gerado" pode ser refeito, "enviado" fica travado no banco).
 8. [x] Dashboard.
-9. [ ] Configurações. *(Programações [x] 28/11, Usuários [x] 28/11, Relatórios [x] 29/11/2026)*
+9. [x] Programações (28/11), Usuários (28/11), Relatórios (29/11), Configurações (29/11/2026).
 10. [ ] Teste com a equipe no celular, ajustes, backup.
 
 Cada etapa: construir → usuário testa → ajustar → publicar com autorização.

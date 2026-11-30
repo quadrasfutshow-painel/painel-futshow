@@ -7,6 +7,7 @@ import { AlertTriangle, CalendarPlus, Droplets, X } from "lucide-react";
 import { agoraParaInput, formatarDia } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
 import { NOME_CATEGORIA, type Categoria, type Resultado } from "@/lib/tipos";
+import { CampoPlaca } from "../campo-placa";
 import {
   cancelarAgendamento,
   confirmarRetirada,
@@ -284,14 +285,14 @@ function NovoAgendamento({
           <label htmlFor="ag-veiculo" className="mb-1 block text-sm text-suave">
             Veículo (no pátio) *
           </label>
-          <select id="ag-veiculo" value={estadiaId} onChange={(e) => setEstadiaId(e.target.value)} className={`${campo} font-bold`}>
-            <option value="">Escolha a placa</option>
-            {livres.map((v) => (
-              <option key={v.estadiaId} value={v.estadiaId}>
-                {formatarPlaca(v.placa)}
-              </option>
-            ))}
-          </select>
+          <CampoPlaca
+            id="ag-veiculo"
+            veiculos={livres}
+            valor={estadiaId}
+            aoEscolher={setEstadiaId}
+            className={`${campo} font-bold tracking-wider`}
+            aviso="Essa placa não está no pátio ou já tem retirada agendada."
+          />
         </div>
         <div>
           <label htmlFor="ag-data" className="mb-1 block text-sm text-suave">
@@ -439,16 +440,13 @@ function JanelaAcao({
 
         {tipo === "trocar" && (
           <Campo rotulo="Novo veículo (no pátio) *">
-            <select value={novoVeiculo} onChange={(e) => setNovoVeiculo(e.target.value)} className={`${campo} font-bold`}>
-              <option value="">Escolha a placa</option>
-              {veiculos
-                .filter((v) => !v.agendado && v.estadiaId !== ag.estadiaId)
-                .map((v) => (
-                  <option key={v.estadiaId} value={v.estadiaId}>
-                    {formatarPlaca(v.placa)}
-                  </option>
-                ))}
-            </select>
+            <CampoPlaca
+              veiculos={veiculos.filter((v) => !v.agendado && v.estadiaId !== ag.estadiaId)}
+              valor={novoVeiculo}
+              aoEscolher={setNovoVeiculo}
+              className={`${campo} font-bold tracking-wider`}
+              aviso="Essa placa não está no pátio ou já tem retirada agendada."
+            />
           </Campo>
         )}
 

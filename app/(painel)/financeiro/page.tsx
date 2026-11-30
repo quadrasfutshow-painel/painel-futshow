@@ -1,4 +1,5 @@
 import { exigirTela } from "@/lib/acesso";
+import { FiltroPlaca } from "../filtro-placa";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -185,8 +186,10 @@ function detalheServicos(l: LinhaFechamento): string | undefined {
 
 function TabelaMedicao({ linhas, total, veiculos }: { linhas: LinhaFechamento[]; total: number; veiculos: number }) {
   return (
+    <>
+    <FiltroPlaca alvo="tabela-medicao" total={linhas.length} />
     <div className="overflow-x-auto rounded-2xl border border-borda bg-painel">
-      <table className="w-full min-w-[1080px] text-sm">
+      <table id="tabela-medicao" className="w-full min-w-[1080px] text-sm">
         <thead className="bg-painel-2 text-left text-xs text-suave">
           <tr>
             <th className={th}>Placa</th>
@@ -207,7 +210,7 @@ function TabelaMedicao({ linhas, total, veiculos }: { linhas: LinhaFechamento[];
           {linhas.map((l) => {
             const servicos = somaServicos(l.servicosEntrada, l.servicosSaida);
             return (
-              <tr key={l.estadiaId} className="hover:bg-painel-2">
+              <tr key={l.estadiaId} className="hover:bg-painel-2" data-placa={l.placa}>
                 <td className={td}>
                   <PlacaLink placa={l.placa} />
                 </td>
@@ -244,6 +247,7 @@ function TabelaMedicao({ linhas, total, veiculos }: { linhas: LinhaFechamento[];
         </tfoot>
       </table>
     </div>
+    </>
   );
 }
 

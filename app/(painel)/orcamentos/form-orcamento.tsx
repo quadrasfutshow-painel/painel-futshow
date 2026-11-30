@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2 } from "lucide-react";
 import { dataSP, formatarDinheiro } from "@/lib/datas";
-import { formatarPlaca } from "@/lib/placa";
+
 import { lerValor, valorParaCampo } from "@/lib/valores";
 import { salvarOrcamento } from "./actions";
+import { CampoPlaca } from "../campo-placa";
 
 export type VeiculoNoPatio = { estadiaId: string; placa: string };
 
@@ -100,20 +101,14 @@ export function FormOrcamento({
           <label htmlFor="veiculo" className="mb-1 block text-sm text-suave">
             Veículo (no pátio) *
           </label>
-          <select
+          <CampoPlaca
             id="veiculo"
-            value={estadiaId}
-            onChange={(e) => setEstadiaId(e.target.value)}
-            disabled={Boolean(inicial)}
+            veiculos={veiculos}
+            valor={estadiaId}
+            aoEscolher={setEstadiaId}
+            desativado={Boolean(inicial)}
             className={`${campo} font-bold tracking-wider disabled:opacity-70`}
-          >
-            <option value="">Escolha a placa</option>
-            {veiculos.map((v) => (
-              <option key={v.estadiaId} value={v.estadiaId}>
-                {formatarPlaca(v.placa)}
-              </option>
-            ))}
-          </select>
+          />
           {veiculos.length === 0 && !inicial && (
             <p className="mt-1 text-xs text-perigo">Nenhum veículo aprovado no pátio.</p>
           )}

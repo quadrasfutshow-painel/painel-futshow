@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FiltroPlaca } from "../filtro-placa";
 import { FileSpreadsheet } from "lucide-react";
 import { exigirTela } from "@/lib/acesso";
 import { formatarDinheiro } from "@/lib/datas";
@@ -13,6 +14,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
   const filtro = lerFiltro(await searchParams);
   const completo = await gerarRelatorio(filtro);
   const rel = acesso.verValores ? completo : semValores(completo);
+  const colPlaca = rel.colunas.findIndex((c) => c.tipo === "placa");
 
   return (
     <div className="space-y-5">
@@ -71,8 +73,10 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
       {rel.linhas.length === 0 ? (
         <p className="rounded-2xl border border-borda bg-painel p-6 text-sm text-suave">Nada encontrado para esse filtro.</p>
       ) : (
+        <>
+        {colPlaca >= 0 && <FiltroPlaca alvo="tabela-relatorio" total={rel.linhas.length} />}
         <div className="overflow-x-auto rounded-2xl border border-borda bg-painel">
-          <table className="w-full min-w-[760px] text-sm">
+          <table id="tabela-relatorio" className="w-full min-w-[760px] text-sm">
             <thead className="bg-painel-2 text-left text-xs text-suave">
               <tr>
                 {rel.colunas.map((c) => (
@@ -84,7 +88,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
             </thead>
             <tbody className="divide-y divide-borda">
               {rel.linhas.map((linha, i) => (
-                <tr key={i} className="align-top hover:bg-painel-2">
+                <tr key={i} className="align-top hover:bg-painel-2" data-placa={colPlaca >= 0 ? String(linha[colPlaca] ?? "") : undefined}>
                   {linha.map((v, j) => (
                     <td key={j} className={`px-3 py-2 ${alinhar(rel.colunas[j])} ${rel.colunas[j].largura >= 30 ? "min-w-56 text-suave" : "whitespace-nowrap"}`}>
                       <Valor coluna={rel.colunas[j]} valor={v} />
@@ -95,6 +99,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
             </tbody>
           </table>
         </div>
+        </>
       )}
       <p className="text-xs text-suave">{rel.linhas.length} linha(s).</p>
     </div>

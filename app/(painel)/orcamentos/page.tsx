@@ -1,4 +1,5 @@
 import { exigirTela } from "@/lib/acesso";
+import { FiltroPlaca } from "../filtro-placa";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -84,9 +85,10 @@ export default async function Orcamentos({ searchParams }: PageProps<"/orcamento
         </p>
       ) : (
         <>
-          <ul className="divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-painel">
+          <FiltroPlaca alvo="lista-orcamentos" total={lista.length} />
+          <ul id="lista-orcamentos" className="divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-painel">
             {lista.map((o) => (
-              <li key={o.id}>
+              <li key={o.id} data-placa={o.estadias?.veiculos?.placa ?? ""}>
                 <Link
                   href={`/orcamentos/${o.id}`}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-painel-2"

@@ -12,7 +12,7 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
     titulo: "0 KM",
     itens: [
       { campo: "km0Diaria", titulo: "Diária sugerida", ajuda: "Valor que já vem preenchido ao aprovar a entrada de um 0 KM. Não muda carros já aprovados.", unidade: "R$", cobranca: false },
-      { campo: "km0Carencia", titulo: "Carência", ajuda: "Diárias descontadas só no mês em que o carro entrou.", unidade: "diárias", cobranca: true },
+      { campo: "km0Carencia", titulo: "Carência", ajuda: "Primeiras diárias de cada passagem, grátis (atravessa a virada do mês: entrou 31 → 31, 01 e 02).", unidade: "diárias", cobranca: true },
       { campo: "km0Checklist", titulo: "Checklist / preparação", ajuda: "Vistoria na entrega do veículo. Cobrado de todo carro que sai.", unidade: "R$", cobranca: true },
       { campo: "km0Lavagem", titulo: "Lavagem", ajuda: "Preparação antes de sair. Cobrado de todo carro que sai.", unidade: "R$", cobranca: true },
       { campo: "km0Combustivel", titulo: "Abastecimento · combustível", ajuda: "Parte do combustível (coluna \"valor combustível\" da medição).", unidade: "R$", cobranca: true },
@@ -23,7 +23,12 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
   {
     titulo: "Seminovos",
     itens: [
-      { campo: "carencia", titulo: "Carência", ajuda: "Dias grátis no começo de cada estadia (vale também quando o carro volta).", unidade: "dias", cobranca: true },
+      { campo: "semiDiaria", titulo: "Diária sugerida", ajuda: "Valor que já vem preenchido ao aprovar a entrada de um Seminovo. Não muda carros já aprovados.", unidade: "R$", cobranca: false },
+      { campo: "carencia", titulo: "Carência", ajuda: "Primeiras diárias de cada passagem, grátis (atravessa a virada do mês; cada volta ganha nova carência).", unidade: "diárias", cobranca: true },
+      { campo: "semiChecklistEntrada", titulo: "Checklist de entrada", ajuda: "Cobrado no mês em que o carro entra.", unidade: "R$", cobranca: true },
+      { campo: "semiRecebimento", titulo: "Recebimento devolução", ajuda: "Cobrado uma vez, no mês em que o carro chega ao pátio.", unidade: "R$", cobranca: true },
+      { campo: "semiChecklistSaida", titulo: "Checklist de saída", ajuda: "Cobrado no mês em que o carro sai.", unidade: "R$", cobranca: true },
+      { campo: "semiMovimentacao", titulo: "Movimentação (manobra na saída)", ajuda: "Taxa de manobra no dia da saída.", unidade: "R$", cobranca: true },
     ],
   },
   {

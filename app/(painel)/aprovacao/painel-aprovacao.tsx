@@ -22,11 +22,11 @@ export type Pendente = {
 export function PainelAprovacao({
   pendentes,
   tarifas,
-  diaria0km,
+  sugeridas,
 }: {
   pendentes: Pendente[];
   tarifas: Tarifa[];
-  diaria0km: number; // diária sugerida para 0 KM (Configurações)
+  sugeridas: Record<Categoria, number>; // diária sugerida por categoria (Configurações)
 }) {
   const [aberto, setAberto] = useState<Pendente | null>(null);
   const colunas: Categoria[] = ["0KM", "SEMINOVO"];
@@ -78,7 +78,7 @@ export function PainelAprovacao({
         })}
       </div>
 
-      {aberto && <Detalhe key={aberto.id} pendente={aberto} tarifas={tarifas} diaria0km={diaria0km} fechar={() => setAberto(null)} />}
+      {aberto && <Detalhe key={aberto.id} pendente={aberto} tarifas={tarifas} sugerida={sugeridas[aberto.categoria]} fechar={() => setAberto(null)} />}
     </>
   );
 }
@@ -86,18 +86,18 @@ export function PainelAprovacao({
 function Detalhe({
   pendente: p,
   tarifas,
-  diaria0km,
+  sugerida,
   fechar,
 }: {
   pendente: Pendente;
   tarifas: Tarifa[];
-  diaria0km: number;
+  sugerida: number;
   fechar: () => void;
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [valor, setValor] = useState(
-    p.categoria === "0KM" && diaria0km > 0 ? diaria0km.toFixed(2).replace(".", ",") : "",
+    sugerida > 0 ? sugerida.toFixed(2).replace(".", ",") : "",
   );
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");

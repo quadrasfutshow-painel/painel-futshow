@@ -51,7 +51,7 @@ export default async function Financeiro({ searchParams }: PageProps<"/financeir
 
   const proximo = mesAnterior(mes, -1);
   const zero = categoria === "0KM";
-  const noPatio = resumo.linhas.filter((l) => !l.servicos).length; // 0 KM: sem serviços = não saiu no mês
+  const noPatio = resumo.linhas.filter((l) => !saiu(l)).length;
 
   return (
     <div className="space-y-5">
@@ -86,20 +86,20 @@ export default async function Financeiro({ searchParams }: PageProps<"/financeir
         <span className={`rounded-full px-3 py-1 text-sm font-medium ${situacao.cor}`}>{situacao.texto}</span>
       </div>
 
-      {zero ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Cartao rotulo={resumo.emAndamento ? "Total 0 KM até hoje" : "Total 0 KM"} valor={formatarDinheiro(resumo.total)} destaque />
-          <Cartao rotulo="Diárias" valor={formatarDinheiro(resumo.totalDiarias)} detalhe={`${resumo.diasCobrados} diária(s) cobrada(s)`} />
-          <Cartao rotulo="Serviços de saída" valor={formatarDinheiro(resumo.totalServicos)} detalhe={`${resumo.saidas} carro(s) saíram`} />
-          <Cartao rotulo="Veículos no mês" valor={String(resumo.veiculos)} detalhe={`${noPatio} no pátio no fim do período`} />
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <Cartao rotulo={resumo.emAndamento ? "Diárias até hoje" : "Total de diárias"} valor={formatarDinheiro(resumo.total)} destaque />
-          <Cartao rotulo="Veículos no mês" valor={String(resumo.veiculos)} />
-          <Cartao rotulo="Dias cobrados" valor={String(resumo.diasCobrados)} />
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Cartao
+          rotulo={`Total ${zero ? "0 KM" : "Seminovos"}${resumo.emAndamento ? " até hoje" : ""}`}
+          valor={formatarDinheiro(resumo.total)}
+          destaque
+        />
+        <Cartao rotulo="Diárias" valor={formatarDinheiro(resumo.totalDiarias)} detalhe={`${resumo.diasCobrados} diária(s) cobrada(s)`} />
+        <Cartao
+          rotulo={zero ? "Serviços de saída" : "Serviços de entrada e saída"}
+          valor={formatarDinheiro(resumo.totalServicos)}
+          detalhe={zero ? `${resumo.saidas} carro(s) saíram` : `${resumo.entradas} entrada(s) · ${resumo.saidas} saída(s)`}
+        />
+        <Cartao rotulo="Veículos no mês" valor={String(resumo.veiculos)} detalhe={`${noPatio} no pátio no fim do período`} />
+      </div>
 
       <p className="text-sm text-suave">
         Oficina paga em <span className="capitalize">{nomeDoMes(mes)}</span>: <b className="text-texto">{formatarDinheiro(oficina.total)}</b>{" "}
@@ -136,16 +136,17 @@ export default async function Financeiro({ searchParams }: PageProps<"/financeir
         <p className="rounded-2xl border border-borda bg-painel p-6 text-sm text-suave">
           Nenhum veículo {NOME_CATEGORIA[categoria]} aprovado no pátio em {nomeDoMes(mes)}.
         </p>
-      ) : zero ? (
-        <Tabela0km linhas={resumo.linhas} total={resumo.total} veiculos={resumo.veiculos} />
       ) : (
-        <TabelaSeminovos linhas={resumo.linhas} total={resumo.total} veiculos={resumo.veiculos} dias={resumo.diasCobrados} />
+        <TabelaMedicao linhas={resumo.linhas} total={resumo.total} veiculos={resumo.veiculos} />
       )}
 
       <p className="text-xs text-suave">
+        Regra: cobra cada noite no pátio (conta o dia da entrada, não o da saída); carro no pátio paga o mês inteiro; as primeiras
+        diárias de cada passagem são carência, mesmo atravessando a virada do mês;{" "}
         {zero
-          ? "Regra 0 KM: cobra cada noite no pátio (conta o dia da entrada, não o da saída); carro no pátio paga o mês inteiro; carência só no mês da entrada; todo carro que sai paga os serviços de saída. Valores em Configurações."
-          : "Regra Seminovos: contam o dia da entrada e o da saída; os primeiros dias de cada passagem são carência; mudança de diária vale a partir da data definida. Passe o mouse sobre a diária para ver os períodos."}
+          ? "todo carro que sai paga os serviços de saída."
+          : "checklist de entrada e recebimento no mês em que o carro chega; checklist de saída e manobra no mês em que sai."}{" "}
+        Valores em Configurações. Passe o mouse sobre os serviços para ver o detalhe.
       </p>
     </div>
   );
@@ -164,7 +165,25 @@ function PlacaLink({ placa }: { placa: string }) {
   );
 }
 
-function Tabela0km({ linhas, total, veiculos }: { linhas: LinhaFechamento[]; total: number; veiculos: number }) {
+const NOME_SERVICO: Record<string, string> = {
+  checklist: "Checklist",
+  lavagem: "Lavagem",
+  combustivel: "Combustível",
+  abastecimento: "Abastecimento",
+  movimentacao: "Movimentação",
+  checklistEntrada: "Checklist de entrada",
+  recebimento: "Recebimento devolução",
+  checklistSaida: "Checklist de saída",
+};
+
+const saiu = (l: LinhaFechamento) => l.saida !== null && l.saida <= l.fim;
+
+function detalheServicos(l: LinhaFechamento): string | undefined {
+  const itens = [...Object.entries(l.servicosEntrada ?? {}), ...Object.entries(l.servicosSaida ?? {})];
+  return itens.length ? itens.map(([k, v]) => `${NOME_SERVICO[k] ?? k}: ${formatarDinheiro(v)}`).join("\n") : undefined;
+}
+
+function TabelaMedicao({ linhas, total, veiculos }: { linhas: LinhaFechamento[]; total: number; veiculos: number }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-borda bg-painel">
       <table className="w-full min-w-[1080px] text-sm">
@@ -185,85 +204,30 @@ function Tabela0km({ linhas, total, veiculos }: { linhas: LinhaFechamento[]; tot
           </tr>
         </thead>
         <tbody className="divide-y divide-borda">
-          {linhas.map((l) => (
-            <tr key={l.estadiaId} className="hover:bg-painel-2">
-              <td className={td}>
-                <PlacaLink placa={l.placa} />
-              </td>
-              <td className={td}>{l.servicos ? "Saiu" : <span className="text-sky-400">No pátio</span>}</td>
-              <td className={td}>{formatarDia(l.entrada)}</td>
-              <td className={td}>{formatarDia(l.inicio)}</td>
-              <td className={td}>{formatarDia(l.fim)}</td>
-              <td className={tdR}>
-                {l.diaria !== null ? formatarDinheiro(l.diaria) : "—"}
-                {l.semValor > 0 && <span className="block text-xs text-perigo">{l.semValor} dia(s) sem valor</span>}
-              </td>
-              <td className={tdR}>{l.diasNoMes}</td>
-              <td className={`${tdR} text-suave`}>{l.diasCarencia || "—"}</td>
-              <td className={`${tdR} text-suave`}>{l.descontoCarencia ? formatarDinheiro(l.descontoCarencia) : "—"}</td>
-              <td className={tdR}>{formatarDinheiro(l.valorDiarias)}</td>
-              <td
-                className={tdR}
-                title={
-                  l.servicos
-                    ? `Checklist ${formatarDinheiro(l.servicos.checklist)}\nLavagem ${formatarDinheiro(l.servicos.lavagem)}\nCombustível ${formatarDinheiro(l.servicos.combustivel)}\nAbastecimento ${formatarDinheiro(l.servicos.abastecimento)}\nMovimentação ${formatarDinheiro(l.servicos.movimentacao)}`
-                    : undefined
-                }
-              >
-                {l.servicos ? formatarDinheiro(somaServicos(l.servicos)) : "—"}
-              </td>
-              <td className={`${tdR} font-semibold`}>{formatarDinheiro(l.total)}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr className="bg-fundo font-semibold">
-            <td colSpan={11} className="px-3 py-3">
-              TOTAL · {veiculos} veículo(s)
-            </td>
-            <td className="px-3 py-3 text-right text-lg text-marca">{formatarDinheiro(total)}</td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
-function TabelaSeminovos({ linhas, total, veiculos, dias }: { linhas: LinhaFechamento[]; total: number; veiculos: number; dias: number }) {
-  return (
-    <div className="overflow-x-auto rounded-2xl border border-borda bg-painel">
-      <table className="w-full min-w-[820px] text-sm">
-        <thead className="bg-painel-2 text-left text-xs text-suave">
-          <tr>
-            <th className={th}>Placa</th>
-            <th className={th}>Entrada</th>
-            <th className={th}>Saída</th>
-            <th className={thR}>Dias no mês</th>
-            <th className={thR}>Carência</th>
-            <th className={thR}>Cobrados</th>
-            <th className={thR}>Diária</th>
-            <th className={thR}>Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-borda">
           {linhas.map((l) => {
-            const valores = [...new Set(l.trechos.map((t) => t.valor))];
+            const servicos = somaServicos(l.servicosEntrada, l.servicosSaida);
             return (
               <tr key={l.estadiaId} className="hover:bg-painel-2">
                 <td className={td}>
                   <PlacaLink placa={l.placa} />
                 </td>
+                <td className={td}>{saiu(l) ? "Saiu" : <span className="text-sky-400">No pátio</span>}</td>
                 <td className={td}>{formatarDia(l.entrada)}</td>
-                <td className={td}>{l.saida ? formatarDia(l.saida) : <span className="text-suave">no pátio</span>}</td>
-                <td className={tdR}>{l.diasNoMes}</td>
-                <td className={`${tdR} text-suave`}>{l.diasCarencia || "—"}</td>
-                <td className={`${tdR} font-semibold`}>{l.diasCobrados}</td>
+                <td className={td}>{formatarDia(l.inicio)}</td>
+                <td className={td}>{formatarDia(l.fim)}</td>
                 <td
                   className={tdR}
                   title={l.trechos.map((t) => `${formatarDia(t.de)} a ${formatarDia(t.ate)}: ${t.dias} × ${formatarDinheiro(t.valor)}`).join("\n")}
                 >
-                  {valores.length ? valores.map((v) => formatarDinheiro(v)).join(" / ") : "—"}
+                  {l.diaria !== null ? formatarDinheiro(l.diaria) : "—"}
                   {l.semValor > 0 && <span className="block text-xs text-perigo">{l.semValor} dia(s) sem valor</span>}
+                </td>
+                <td className={tdR}>{l.diasNoMes}</td>
+                <td className={`${tdR} text-suave`}>{l.diasCarencia || "—"}</td>
+                <td className={`${tdR} text-suave`}>{l.descontoCarencia ? formatarDinheiro(l.descontoCarencia) : "—"}</td>
+                <td className={tdR}>{formatarDinheiro(l.valorDiarias)}</td>
+                <td className={tdR} title={detalheServicos(l)}>
+                  {servicos ? formatarDinheiro(servicos) : "—"}
                 </td>
                 <td className={`${tdR} font-semibold`}>{formatarDinheiro(l.total)}</td>
               </tr>
@@ -272,11 +236,9 @@ function TabelaSeminovos({ linhas, total, veiculos, dias }: { linhas: LinhaFecha
         </tbody>
         <tfoot>
           <tr className="bg-fundo font-semibold">
-            <td colSpan={5} className="px-3 py-3">
+            <td colSpan={11} className="px-3 py-3">
               TOTAL · {veiculos} veículo(s)
             </td>
-            <td className="px-3 py-3 text-right">{dias}</td>
-            <td />
             <td className="px-3 py-3 text-right text-lg text-marca">{formatarDinheiro(total)}</td>
           </tr>
         </tfoot>

@@ -9,10 +9,10 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 > Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). 
 > Relatórios: feito e testado com placas TST (29/11). Configurações: feito e testado (29/11). Todas as 11 telas prontas.
 > Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261130000000, fechamento por categoria).
-> Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (24 testes).
-> **30/11/2026:** estoque real importado (422 no pátio + 381 saídas; 21 carros para entrada manual). Financeiro 0 KM
-> com a regra da medição do cliente (seção 6.1), abas 0 KM / Seminovos, Excel no layout do cliente e fechamento por categoria.
-> Próximo: regra dos Seminovos (planilha do usuário).
+> Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (18 testes).
+> **30/11/2026:** estoque real importado (422 no pátio + 381 saídas; 21 carros para entrada manual). Financeiro
+> 0 KM e Seminovos com a regra da medição do cliente (seção 6), abas por categoria, Excel no layout do cliente e
+> fechamento por categoria.
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
@@ -146,42 +146,39 @@ Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Ser
   Um agendamento em aberto por carro. Sem regra de horário para seminovos (decidido em 28/11/2026).
 - Configurações: carência (3 dias). Tabela de tarifas **não será usada** (diária digitada por carro).
 
-## 6. Regra de cobrança das diárias (confirmada)
+## 6. Regra de cobrança (medição do cliente, confirmada em 30/11/2026)
 
-1. Cobrança **por mês de permanência**, enviada **no mês seguinte**.
-2. **Contam o dia da entrada e o dia da saída.**
-3. **Carência de 3 dias (forma A):** os 3 primeiros dias de cada estadia são sempre grátis.
-4. **Cada nova entrada ganha nova carência** de 3 dias.
-5. A carência é contínua e pode atravessar a virada do mês.
-6. Veículo ainda no pátio no fim do mês **entra no fechamento** com os dias daquele mês.
-7. Mudança no valor da diária vale **só dali para frente** (histórico de valores com data e responsável).
+Vale para 0 KM e Seminovos, seguindo as planilhas de medição do cliente (outubro/2026). A regra antiga
+("contam entrada e saída", usada até 30/11/2026) foi substituída. Código: `lib/diarias.ts` (`npm test`).
 
-Exemplos:
-
-| Situação | Resultado |
-|---|---|
-| Ficou 1 a 3 dias | 0 diárias |
-| Entrou 20/11, saiu 10/12 | novembro: 11 − 3 = **8** (cobrado em dezembro); dezembro: **10** (cobrado em janeiro) |
-| Entrou 30/11 | carência 30/11, 01/12, 02/12 → novembro 0; dezembro cobra a partir de 03/12 |
-| Ficou 01/11 a 05/11 e voltou 20/11 | 1ª estadia: 2 diárias; 2ª estadia: nova carência a partir de 20/11 |
-| Diária R$ 30 de 01/11; muda para R$ 40 em 10/11; sai 15/11 | 04–09/11: 6 × 30 = 180; 10–15/11: 6 × 40 = 240; total **R$ 420** |
-
-### 6.1 Regra do 0 KM (medição do cliente, confirmada em 30/11/2026)
-
-A regra da seção 6 continua valendo **só para Seminovos**. O 0 KM segue a planilha de medição do cliente
-(aba "Medição" de outubro/2026; os 170 carros que saíram batem centavo por centavo com o painel):
-
-1. Cobra cada **noite** no pátio: conta o dia da entrada, **não** conta o dia da saída (Qtd = Final − Início).
-2. Carro no pátio no fim do mês paga o **mês inteiro** (31 em outubro, 30 em novembro). Pedido do usuário;
-   a planilha do cliente de outubro cobrava 30 (1 a menos) para esses carros.
-3. Carência de **3 diárias só no mês da entrada**; carro que vem do mês anterior tem carência 0; nunca negativo.
-4. **Todo carro que sai** no mês paga os serviços de saída (mesmo com 0 diárias): checklist R$ 35,00, lavagem R$ 50,00,
+1. Cobrança **por mês**, enviada no mês seguinte, com fechamento **separado por categoria**.
+2. Cobra cada **noite** no pátio: conta o dia da entrada, **não** conta o dia da saída (Qtd = Final − Início).
+3. Carro no pátio no fim do mês paga o **mês inteiro** (31 em outubro, 30 em novembro). Pedido do usuário;
+   as planilhas do cliente de outubro cobravam 30.
+4. **Carência de 3 diárias** no começo de cada passagem, **atravessando a virada do mês**
+   (entrou 31/10 → carência 31/10, 01/11 e 02/11). Nunca fica negativo. Cada volta do carro ganha nova carência.
+   (Nas planilhas de outubro, carros que entraram em 29–30/09 não tiveram a carência restante; o usuário confirmou a regra acima.)
+5. Mudança no valor da diária vale **só dali para frente** (histórico de valores com data e responsável).
+6. **0 KM** — diária R$ 8,00. Todo carro que **sai** paga, no mês da saída: checklist R$ 35,00, lavagem R$ 50,00,
    combustível R$ 35,00 + abastecimento R$ 9,75 (= R$ 44,75) e movimentação R$ 11,25 = **R$ 141,00**.
-5. Diária R$ 8,00 (sugerida na aprovação; cada carro guarda a sua, com histórico).
-6. Valores editáveis em **Configurações → 0 KM**. Exceções (serviço não cobrado) o usuário tira na planilha final.
-7. Fechamento **separado por categoria** (tabela `fechamentos.categoria`); Excel "Medição 0 KM" no layout do cliente
-   (colunas A–Q, fórmulas J = I×G, K = SE(H×G − J < 0; 0; H×G − J), Q = SOMA(K:P); data final do carro no pátio = último dia
-   do mês e Qtd como número fixo — escolha do usuário).
+7. **Seminovos** — diária R$ 10,00. No mês da **entrada**: checklist de entrada R$ 35,00 + recebimento devolução
+   R$ 17,75 (uma vez só, não repete na virada do mês). No mês da **saída**: checklist de saída R$ 35,00 +
+   movimentação (manobra no dia da saída) R$ 11,25. Em outubro o cliente lançou R$ 17,75 de movimentação em 16 carros:
+   o usuário confirmou que a manobra é R$ 11,25.
+8. Valores editáveis em **Configurações** (por categoria; a diária sugerida já vem preenchida na aprovação).
+   Exceções (serviço não cobrado) o usuário tira na planilha final.
+9. Excel "Medição" no layout do cliente (0 KM: colunas A–Q; Seminovos: com Chassi, A–Q), fórmulas
+   desconto = carência × diária, devido = SE(Qtd × diária − desconto < 0; 0; …), total = SOMA; data final do carro
+   no pátio = último dia do mês e Qtd como número fixo (escolha do usuário). Modelo e Chassi em branco.
+
+Exemplos (diária R$ 10, Seminovo):
+
+| Situação | Resultado no mês |
+|---|---|
+| Entrou 07/10 e ficou | 25 noites − 3 = 22 × 10 = 220 + 52,75 = **R$ 272,75** |
+| Vinha de setembro e saiu 02/10 | 1 noite = 10 + 46,25 = **R$ 56,25** |
+| Entrou 01/10 e saiu 13/10 | 12 − 3 = 9 × 10 = 90 + 99,00 = **R$ 189,00** |
+| Entrou 31/10, saiu 20/11 | outubro: 0 + 52,75; novembro: 19 noites − 2 = 17 × 10 = 170 + 46,25 |
 
 ## 7. Usuários e acesso
 

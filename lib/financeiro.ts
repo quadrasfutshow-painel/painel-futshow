@@ -1,16 +1,8 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import {
-  calcularMes,
-  calcularMes0km,
-  centavos,
-  limitesDoMes,
-  somaServicos,
-  type Servicos0km,
-  type Trecho,
-} from "@/lib/diarias";
+import { calcularMes, centavos, limitesDoMes, somaServicos, type Servicos, type Trecho } from "@/lib/diarias";
 import { dataSP } from "@/lib/datas";
-import { lerConfig, servicos0km } from "@/lib/config";
+import { lerConfig, regrasDaCategoria } from "@/lib/config";
 import type { Categoria } from "@/lib/tipos";
 
 // 0 KM e Seminovos têm regras de cobrança diferentes e fechamentos separados.
@@ -24,13 +16,14 @@ export type LinhaFechamento = {
   saida: string | null;
   inicio: string; // período cobrado no mês
   fim: string;
-  diasNoMes: number; // 0 KM: quantidade de diárias (noites); Seminovos: dias no pátio no mês
+  diasNoMes: number; // quantidade de diárias (noites) no mês
   diasCarencia: number;
   diasCobrados: number;
   diaria: number | null;
-  descontoCarencia: number; // 0 KM: carência × diária (como na medição do cliente)
+  descontoCarencia: number; // carência × diária (como na medição do cliente)
   valorDiarias: number;
-  servicos: Servicos0km | null; // 0 KM que saiu no mês
+  servicosEntrada: Servicos | null; // carro que entrou no mês (Seminovos)
+  servicosSaida: Servicos | null; // carro que saiu no mês
   total: number;
   trechos: Trecho[];
   semValor: number;
@@ -45,7 +38,8 @@ export type ResumoMes = {
   totalServicos: number;
   diasCobrados: number;
   veiculos: number;
-  saidas: number; // linhas de carros que saíram no mês
+  entradas: number; // carros que entraram no mês
+  saidas: number; // carros que saíram no mês
   emAndamento: boolean; // mês atual: valores até hoje (previsão)
   ate: string; // último dia considerado
 };
@@ -105,10 +99,11 @@ function totalizar(mes: string, categoria: Categoria, linhas: LinhaFechamento[],
     linhas,
     total: centavos(linhas.reduce((s, l) => s + l.total, 0)),
     totalDiarias: centavos(linhas.reduce((s, l) => s + l.valorDiarias, 0)),
-    totalServicos: centavos(linhas.reduce((s, l) => s + somaServicos(l.servicos), 0)),
+    totalServicos: centavos(linhas.reduce((s, l) => s + somaServicos(l.servicosEntrada, l.servicosSaida), 0)),
     diasCobrados: linhas.reduce((s, l) => s + l.diasCobrados, 0),
     veiculos: new Set(linhas.map((l) => l.placa)).size,
-    saidas: linhas.filter((l) => l.servicos !== null || (l.saida !== null && l.saida <= limitesDoMes(mes).fim)).length,
+    entradas: linhas.filter((l) => l.entrada >= limitesDoMes(mes).inicio).length,
+    saidas: linhas.filter((l) => l.saida !== null && l.saida <= limitesDoMes(mes).fim).length,
     emAndamento,
     ate,
   };
@@ -121,7 +116,7 @@ export async function calcularResumoDoMes(mes: string, categoria: Categoria): Pr
   const hoje = dataSP();
   const emAndamento = mes === hoje.slice(0, 7);
   const ate = emAndamento ? hoje : fim;
-  const config = await lerConfig();
+  const regras = regrasDaCategoria(await lerConfig(), categoria);
 
   // Estadias aprovadas que encostam no mês (em páginas de 1000, por segurança).
   const proximoMes = new Date(`${fim}T00:00:00-03:00`).getTime() + 86_400_000;
@@ -148,47 +143,24 @@ export async function calcularResumoDoMes(mes: string, categoria: Categoria): Pr
     const diarias = e.estadia_diarias.map((d) => ({ valor: Number(d.valor), desde: d.vigente_desde }));
     const base = { estadiaId: e.id, placa: e.veiculos?.placa ?? "", categoria: e.categoria, entrada, saida };
 
-    if (categoria === "0KM") {
-      const r = calcularMes0km({ entrada, saida, diarias }, mes, {
-        carencia: config.km0Carencia,
-        servicos: servicos0km(config),
-        ate,
-      });
-      if (!r) continue;
-      linhas.push({
-        ...base,
-        inicio: r.inicio,
-        fim: r.fim,
-        diasNoMes: r.qtdDiarias,
-        diasCarencia: r.carencia,
-        diasCobrados: Math.max(0, r.qtdDiarias - r.carencia),
-        diaria: r.diaria,
-        descontoCarencia: r.descontoCarencia,
-        valorDiarias: r.valorDiarias,
-        servicos: r.servicos,
-        total: r.total,
-        trechos: r.trechos,
-        semValor: r.semValor,
-      });
-    } else {
-      const r = calcularMes({ entrada, saida, diarias }, mes, { carencia: config.carencia, ate });
-      if (r.diasNoMes === 0) continue;
-      linhas.push({
-        ...base,
-        inicio: entrada > inicio ? entrada : inicio,
-        fim: saida && saida < ate ? saida : ate,
-        diasNoMes: r.diasNoMes,
-        diasCarencia: r.diasCarencia,
-        diasCobrados: r.diasCobrados,
-        diaria: r.trechos.length ? r.trechos[r.trechos.length - 1].valor : null,
-        descontoCarencia: 0,
-        valorDiarias: r.total,
-        servicos: null,
-        total: r.total,
-        trechos: r.trechos,
-        semValor: r.semValor,
-      });
-    }
+    const r = calcularMes({ entrada, saida, diarias }, mes, { ...regras, ate });
+    if (!r) continue;
+    linhas.push({
+      ...base,
+      inicio: r.inicio,
+      fim: r.fim,
+      diasNoMes: r.qtdDiarias,
+      diasCarencia: r.carencia,
+      diasCobrados: Math.max(0, r.qtdDiarias - r.carencia),
+      diaria: r.diaria,
+      descontoCarencia: r.descontoCarencia,
+      valorDiarias: r.valorDiarias,
+      servicosEntrada: r.servicosEntrada,
+      servicosSaida: r.servicosSaida,
+      total: r.total,
+      trechos: r.trechos,
+      semValor: r.semValor,
+    });
   }
 
   return totalizar(mes, categoria, linhas, emAndamento, ate);
@@ -211,7 +183,9 @@ type Detalhe = {
   diaria?: number | null;
   descontoCarencia?: number;
   valorDiarias?: number;
-  servicos?: Servicos0km | null;
+  servicosEntrada?: Servicos | null;
+  servicosSaida?: Servicos | null;
+  servicos?: Servicos | null; // versão antiga (só 0 KM): serviços de saída
 };
 
 export function detalheDaLinha(l: LinhaFechamento): Detalhe {
@@ -223,7 +197,8 @@ export function detalheDaLinha(l: LinhaFechamento): Detalhe {
     diaria: l.diaria,
     descontoCarencia: l.descontoCarencia,
     valorDiarias: l.valorDiarias,
-    servicos: l.servicos,
+    servicosEntrada: l.servicosEntrada,
+    servicosSaida: l.servicosSaida,
   };
 }
 
@@ -274,7 +249,8 @@ export async function lerFechamento(
       diaria: d.diaria ?? (trechos.length ? trechos[trechos.length - 1].valor : null),
       descontoCarencia: d.descontoCarencia ?? 0,
       valorDiarias: d.valorDiarias ?? total,
-      servicos: d.servicos ?? null,
+      servicosEntrada: d.servicosEntrada ?? null,
+      servicosSaida: d.servicosSaida ?? d.servicos ?? null,
       total,
       trechos,
       semValor: d.semValor ?? 0,

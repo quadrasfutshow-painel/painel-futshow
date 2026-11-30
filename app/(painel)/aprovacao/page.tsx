@@ -1,7 +1,7 @@
 import { exigirTela } from "@/lib/acesso";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import type { EstadiaComVeiculo, Tarifa } from "@/lib/tipos";
-import { lerConfig } from "@/lib/config";
+import { diariaSugerida, lerConfig } from "@/lib/config";
 import { PainelAprovacao, type Pendente } from "./painel-aprovacao";
 
 export default async function Aprovacao() {
@@ -19,7 +19,7 @@ export default async function Aprovacao() {
   ]);
 
   const lista = (estadias ?? []) as unknown as EstadiaComVeiculo[];
-  const { km0Diaria } = await lerConfig();
+  const config = await lerConfig();
 
   // Links temporários (1 hora) para ver as fotos privadas de avaria.
   const caminhos = lista.flatMap((e) => e.estadia_fotos.map((f) => f.caminho));
@@ -44,7 +44,7 @@ export default async function Aprovacao() {
     <PainelAprovacao
       pendentes={pendentes}
       tarifas={((tarifas ?? []) as Tarifa[]).map((t) => ({ ...t, valor: Number(t.valor) }))}
-      diaria0km={km0Diaria}
+      sugeridas={{ "0KM": diariaSugerida(config, "0KM"), SEMINOVO: diariaSugerida(config, "SEMINOVO") }}
     />
   );
 }

@@ -43,7 +43,12 @@ const dinheiro = (v: unknown) => formatarDinheiro(Number(v ?? 0));
 const dia = (v: unknown) => (v ? formatarDia(String(v).slice(0, 10)) : "");
 const quandoISO = (v: unknown) => (v ? formatarDataHora(String(v)) : "");
 const NOME_CONFIG: Record<string, string> = {
-  carencia_dias: "Carência Seminovos (dias)",
+  carencia_dias: "Carência Seminovos (diárias)",
+  seminovo_diaria: "Diária sugerida Seminovos (R$)",
+  seminovo_checklist_entrada: "Checklist de entrada Seminovos (R$)",
+  seminovo_recebimento: "Recebimento devolução Seminovos (R$)",
+  seminovo_checklist_saida: "Checklist de saída Seminovos (R$)",
+  seminovo_movimentacao: "Movimentação Seminovos (R$)",
   alerta_dias_patio: "Aviso de carro parado (dias)",
   zerokm_carencia: "Carência 0 KM (diárias)",
   zerokm_diaria: "Diária sugerida 0 KM (R$)",

@@ -8,8 +8,11 @@ Atualizado a cada etapa, para que nada se perca entre conversas.
 > Usuários com telas liberadas por pessoa: feito, testado e publicado.
 > Dashboard: feito (aceito em 29/11; conferir os números quando houver dados). 
 > Relatórios: feito e testado com placas TST (29/11). Configurações: feito e testado (29/11). Todas as 11 telas prontas.
-> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261128030000).
-> Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (14 testes).
+> Banco: migrations em `supabase/migrations/` — todas já rodadas no Supabase (até 20261130000000, fechamento por categoria).
+> Cálculo das diárias: `lib/diarias.ts`, testado com `npm test` (24 testes).
+> **30/11/2026:** estoque real importado (422 no pátio + 381 saídas; 21 carros para entrada manual). Financeiro 0 KM
+> com a regra da medição do cliente (seção 6.1), abas 0 KM / Seminovos, Excel no layout do cliente e fechamento por categoria.
+> Próximo: regra dos Seminovos (planilha do usuário).
 > Testes no banco real: usar placas `TST...` e apagar com `supabase/testes/limpar_placas_teste.sql`.
 >
 > Atenção: o envio ao GitHub (`git push`) é feito pelo usuário no PowerShell (o app bloqueia o envio automático).
@@ -162,6 +165,23 @@ Exemplos:
 | Entrou 30/11 | carência 30/11, 01/12, 02/12 → novembro 0; dezembro cobra a partir de 03/12 |
 | Ficou 01/11 a 05/11 e voltou 20/11 | 1ª estadia: 2 diárias; 2ª estadia: nova carência a partir de 20/11 |
 | Diária R$ 30 de 01/11; muda para R$ 40 em 10/11; sai 15/11 | 04–09/11: 6 × 30 = 180; 10–15/11: 6 × 40 = 240; total **R$ 420** |
+
+### 6.1 Regra do 0 KM (medição do cliente, confirmada em 30/11/2026)
+
+A regra da seção 6 continua valendo **só para Seminovos**. O 0 KM segue a planilha de medição do cliente
+(aba "Medição" de outubro/2026; os 170 carros que saíram batem centavo por centavo com o painel):
+
+1. Cobra cada **noite** no pátio: conta o dia da entrada, **não** conta o dia da saída (Qtd = Final − Início).
+2. Carro no pátio no fim do mês paga o **mês inteiro** (31 em outubro, 30 em novembro). Pedido do usuário;
+   a planilha do cliente de outubro cobrava 30 (1 a menos) para esses carros.
+3. Carência de **3 diárias só no mês da entrada**; carro que vem do mês anterior tem carência 0; nunca negativo.
+4. **Todo carro que sai** no mês paga os serviços de saída (mesmo com 0 diárias): checklist R$ 35,00, lavagem R$ 50,00,
+   combustível R$ 35,00 + abastecimento R$ 9,75 (= R$ 44,75) e movimentação R$ 11,25 = **R$ 141,00**.
+5. Diária R$ 8,00 (sugerida na aprovação; cada carro guarda a sua, com histórico).
+6. Valores editáveis em **Configurações → 0 KM**. Exceções (serviço não cobrado) o usuário tira na planilha final.
+7. Fechamento **separado por categoria** (tabela `fechamentos.categoria`); Excel "Medição 0 KM" no layout do cliente
+   (colunas A–Q, fórmulas J = I×G, K = SE(H×G − J < 0; 0; H×G − J), Q = SOMA(K:P); data final do carro no pátio = último dia
+   do mês e Qtd como número fixo — escolha do usuário).
 
 ## 7. Usuários e acesso
 

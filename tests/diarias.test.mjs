@@ -103,3 +103,79 @@ test("dia cobrado sem diária definida é sinalizado", () => {
   assert.equal(r.semValor, 4); // 04 a 07/11 sem valor
   assert.equal(r.total, 120); // 08 a 10/11
 });
+
+// ---------------------------------------------------------------------
+// Regra do 0 KM (medição do cliente, outubro/2026)
+// ---------------------------------------------------------------------
+import { calcularMes0km } from "../lib/diarias.ts";
+
+const SERV = { checklist: 35, lavagem: 50, combustivel: 35, abastecimento: 9.75, movimentacao: 11.25 };
+const op = (ate) => ({ carencia: 3, servicos: SERV, ate });
+const oito = (desde) => [v(8, desde)];
+
+test("0 KM: exemplo da planilha (13/08 a 19/08) = 6 diárias, carência 24, devido 24, total 165", () => {
+  const r = calcularMes0km(estadia("2026-08-13", "2026-08-19", oito("2026-08-13")), "2026-08", op());
+  assert.deepEqual([r.qtdDiarias, r.carencia, r.descontoCarencia, r.valorDiarias, r.totalServicos, r.total], [6, 3, 24, 24, 141, 165]);
+  assert.equal(r.inicio, "2026-08-13");
+  assert.equal(r.fim, "2026-08-19");
+});
+
+test("0 KM: no pátio o mês inteiro paga o mês completo (31 em outubro, 30 em novembro), sem carência e sem serviços", () => {
+  const e = estadia("2026-06-19", null, oito("2026-06-19"));
+  const out = calcularMes0km(e, "2026-10", op());
+  assert.deepEqual([out.qtdDiarias, out.carencia, out.valorDiarias, out.servicos, out.total], [31, 0, 248, null, 248]);
+  assert.deepEqual([out.inicio, out.fim], ["2026-10-01", "2026-10-31"]);
+  const nov = calcularMes0km(e, "2026-11", op());
+  assert.deepEqual([nov.qtdDiarias, nov.total], [30, 240]);
+});
+
+test("0 KM: entrou 22/10 e ficou no pátio = 10 diárias − 3 de carência = R$ 56", () => {
+  const r = calcularMes0km(estadia("2026-10-22", null, oito("2026-10-22")), "2026-10", op());
+  assert.deepEqual([r.qtdDiarias, r.carencia, r.descontoCarencia, r.valorDiarias, r.total], [10, 3, 24, 56, 56]);
+});
+
+test("0 KM: vinha de agosto e saiu 16/10 = 15 diárias + R$ 141 de serviços (planilha: R$ 261)", () => {
+  const r = calcularMes0km(estadia("2026-08-03", "2026-10-16", oito("2026-08-03")), "2026-10", op());
+  assert.deepEqual([r.qtdDiarias, r.carencia, r.valorDiarias, r.totalServicos, r.total], [15, 0, 120, 141, 261]);
+});
+
+test("0 KM: saiu no dia 1º = 0 diárias, mas paga os serviços (planilha: R$ 141)", () => {
+  const r = calcularMes0km(estadia("2026-08-17", "2026-10-01", oito("2026-08-17")), "2026-10", op());
+  assert.deepEqual([r.qtdDiarias, r.valorDiarias, r.total], [0, 0, 141]);
+  const set = calcularMes0km(estadia("2026-08-17", "2026-10-01", oito("2026-08-17")), "2026-09", op());
+  assert.deepEqual([set.qtdDiarias, set.servicos, set.total], [30, null, 240]);
+});
+
+test("0 KM: entrou e saiu com menos noites que a carência = só serviços, nunca negativo", () => {
+  const r = calcularMes0km(estadia("2026-10-29", "2026-10-30", oito("2026-10-29")), "2026-10", op());
+  assert.deepEqual([r.qtdDiarias, r.carencia, r.valorDiarias, r.total], [1, 3, 0, 141]);
+});
+
+test("0 KM: carência não passa para o mês seguinte (entrou 30/10, ficou)", () => {
+  const e = estadia("2026-10-30", null, oito("2026-10-30"));
+  assert.equal(calcularMes0km(e, "2026-10", op()).valorDiarias, 0);
+  const nov = calcularMes0km(e, "2026-11", op());
+  assert.deepEqual([nov.qtdDiarias, nov.carencia, nov.valorDiarias], [30, 0, 240]);
+});
+
+test("0 KM: saiu no mês seguinte conta o mês todo e os serviços ficam para o mês da saída", () => {
+  const e = estadia("2026-10-10", "2026-11-05", oito("2026-10-10"));
+  const out = calcularMes0km(e, "2026-10", op());
+  assert.deepEqual([out.qtdDiarias, out.servicos, out.fim], [22, null, "2026-10-31"]);
+  const nov = calcularMes0km(e, "2026-11", op());
+  assert.deepEqual([nov.qtdDiarias, nov.carencia, nov.totalServicos, nov.total], [4, 0, 141, 173]);
+});
+
+test("0 KM: fora do mês não aparece; previsão do mês atual conta até hoje", () => {
+  assert.equal(calcularMes0km(estadia("2026-11-02", null, oito("2026-11-02")), "2026-10", op()), null);
+  assert.equal(calcularMes0km(estadia("2026-08-02", "2026-09-20", oito("2026-08-02")), "2026-10", op()), null);
+  const r = calcularMes0km(estadia("2026-11-01", null, oito("2026-11-01")), "2026-11", op("2026-11-10"));
+  assert.deepEqual([r.qtdDiarias, r.fim, r.valorDiarias], [10, "2026-11-10", 56]);
+});
+
+test("0 KM: diária muda no meio do mês (vale dali para frente)", () => {
+  const e = estadia("2026-09-01", "2026-10-11", [v(8, "2026-09-01"), v(10, "2026-10-06")]);
+  const r = calcularMes0km(e, "2026-10", op());
+  // 01–05/10: 5 × 8 = 40; 06–10/10: 5 × 10 = 50
+  assert.deepEqual([r.qtdDiarias, r.valorDiarias, r.diaria, r.total], [10, 90, 10, 231]);
+});

@@ -42,7 +42,18 @@ const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 const dinheiro = (v: unknown) => formatarDinheiro(Number(v ?? 0));
 const dia = (v: unknown) => (v ? formatarDia(String(v).slice(0, 10)) : "");
 const quandoISO = (v: unknown) => (v ? formatarDataHora(String(v)) : "");
-const NOME_CONFIG: Record<string, string> = { carencia_dias: "Carência (dias)", alerta_dias_patio: "Aviso de carro parado (dias)" };
+const NOME_CONFIG: Record<string, string> = {
+  carencia_dias: "Carência Seminovos (dias)",
+  alerta_dias_patio: "Aviso de carro parado (dias)",
+  zerokm_carencia: "Carência 0 KM (diárias)",
+  zerokm_diaria: "Diária sugerida 0 KM (R$)",
+  zerokm_checklist: "Checklist 0 KM (R$)",
+  zerokm_lavagem: "Lavagem 0 KM (R$)",
+  zerokm_combustivel: "Combustível 0 KM (R$)",
+  zerokm_abastecimento: "Abastecimento 0 KM (R$)",
+  zerokm_movimentacao: "Movimentação 0 KM (R$)",
+};
+const NOME_CAT_FECHAMENTO: Record<string, string> = { "0KM": " · 0 KM", SEMINOVO: " · Seminovos" };
 const SITUACAO_RETIRADA: Record<string, string> = {
   agendado: "agendada",
   nao_retirado: "não retirou",
@@ -122,7 +133,7 @@ function descrever(r: Registro): string {
     }
 
     case "fechamentos": {
-      const mes = txt(d.mes ?? a.mes).slice(0, 7);
+      const mes = txt(d.mes ?? a.mes).slice(0, 7) + (NOME_CAT_FECHAMENTO[txt(d.categoria ?? a.categoria)] ?? "");
       if (r.acao === "INSERT") return `Fechamento de ${mes} gerado · ${dinheiro(d.total)}`;
       if (r.acao === "DELETE") return `Fechamento de ${mes} refeito`;
       if (mudou("situacao") && d.situacao === "enviado") return `Fechamento de ${mes} marcado como enviado`;

@@ -113,3 +113,123 @@ export function calcularMes(
   r.total = centavos(r.trechos.reduce((s, t) => s + t.subtotal, 0));
   return r;
 }
+
+// =====================================================================
+// Regra do 0 KM (medição do cliente — PROJETO.md, seção 6.1)
+//
+// 1. Cobra cada NOITE no pátio: conta o dia da entrada, não conta o dia da saída.
+// 2. Carro no pátio no fim do mês paga o mês inteiro (conta até o último dia, inclusive).
+// 3. Carência (3 diárias) só no mês em que o carro entrou; nunca fica negativo.
+// 4. Todo carro que SAI no mês paga os serviços de saída (checklist, lavagem, combustível,
+//    abastecimento e movimentação), mesmo com 0 diárias.
+// =====================================================================
+
+export type Servicos0km = {
+  checklist: number;
+  lavagem: number;
+  combustivel: number;
+  abastecimento: number;
+  movimentacao: number;
+};
+
+export type Calculo0km = {
+  inicio: string; // 1º dia cobrado no mês (entrada ou dia 1º)
+  fim: string; // data final do período (saída; ou último dia considerado, se no pátio)
+  qtdDiarias: number; // noites no mês
+  carencia: number; // diárias de carência descontadas (0 se entrou antes do mês)
+  diaria: number | null; // valor da diária (o último do período, se mudou)
+  descontoCarencia: number; // carência × diária (como na planilha do cliente)
+  valorDiarias: number; // diárias cobradas, já sem a carência (nunca negativo)
+  servicos: Servicos0km | null; // só para carro que saiu no mês
+  totalServicos: number;
+  total: number;
+  trechos: Trecho[]; // noites cobradas agrupadas por valor
+  semValor: number; // noites cobradas sem diária definida (não deveria acontecer)
+  saiuNoMes: boolean;
+};
+
+export function somaServicos(s: Servicos0km | null): number {
+  if (!s) return 0;
+  return centavos(s.checklist + s.lavagem + s.combustivel + s.abastecimento + s.movimentacao);
+}
+
+/**
+ * Calcula UMA estadia de 0 KM dentro de UM mês. Devolve null se ela não tem nada no mês.
+ * @param ate  para carro no pátio: último dia considerado (fim do mês no fechamento; "hoje" na previsão).
+ */
+export function calcularMes0km(
+  estadia: EstadiaParaCalculo,
+  mes: string,
+  opcoes: { carencia: number; servicos: Servicos0km; ate?: string },
+): Calculo0km | null {
+  const { inicio: inicioMes, fim: fimMes } = limitesDoMes(mes);
+  const iniMes = paraNumero(inicioMes);
+  const fimMesN = paraNumero(fimMes);
+  const entrada = paraNumero(estadia.entrada);
+  const saida = estadia.saida ? paraNumero(estadia.saida) : null;
+
+  if (entrada > fimMesN) return null;
+  if (saida !== null && saida < iniMes) return null;
+
+  const saiuNoMes = saida !== null && saida <= fimMesN;
+  const de = Math.max(entrada, iniMes);
+  // Noites vão de "de" até a véspera de "limite".
+  const ultimoNoPatio = Math.min(paraNumero(opcoes.ate ?? fimMes), fimMesN);
+  const limite = saiuNoMes ? (saida as number) : saida !== null ? fimMesN + 1 : ultimoNoPatio + 1;
+  const qtd = Math.max(0, limite - de);
+  const fimExibido = saiuNoMes ? (saida as number) : saida !== null ? fimMesN : ultimoNoPatio;
+
+  const entrouNoMes = entrada >= iniMes;
+  const carencia = entrouNoMes ? opcoes.carencia : 0;
+
+  const valores = [...estadia.diarias]
+    .map((d) => ({ valor: d.valor, desde: paraNumero(d.desde) }))
+    .sort((a, b) => a.desde - b.desde);
+  const valorNoDia = (n: number): number | null => {
+    let atual: number | null = null;
+    for (const v of valores) if (v.desde <= n) atual = v.valor;
+    return atual;
+  };
+
+  const trechos: Trecho[] = [];
+  let semValor = 0;
+  // As primeiras "carencia" noites da estadia (que estão no mês da entrada) não são cobradas.
+  for (let n = de; n < limite; n++) {
+    if (n - entrada < carencia) continue;
+    const valor = valorNoDia(n);
+    if (valor === null) {
+      semValor++;
+      continue;
+    }
+    const ultimo = trechos[trechos.length - 1];
+    if (ultimo && ultimo.valor === valor && paraNumero(ultimo.ate) === n - 1) {
+      ultimo.ate = paraDia(n);
+      ultimo.dias++;
+    } else {
+      trechos.push({ de: paraDia(n), ate: paraDia(n), dias: 1, valor, subtotal: 0 });
+    }
+  }
+  for (const t of trechos) t.subtotal = centavos(t.dias * t.valor);
+
+  const diaria = valorNoDia(Math.max(de, limite - 1)) ?? valorNoDia(de);
+  const valorDiarias = centavos(trechos.reduce((s, t) => s + t.subtotal, 0));
+  const servicos = saiuNoMes ? { ...opcoes.servicos } : null;
+  const totalServicos = somaServicos(servicos);
+
+  if (qtd === 0 && !saiuNoMes) return null;
+  return {
+    inicio: paraDia(de),
+    fim: paraDia(fimExibido),
+    qtdDiarias: qtd,
+    carencia,
+    diaria,
+    descontoCarencia: centavos(carencia * (diaria ?? 0)),
+    valorDiarias,
+    servicos,
+    totalServicos,
+    total: centavos(valorDiarias + totalServicos),
+    trechos,
+    semValor,
+    saiuNoMes,
+  };
+}

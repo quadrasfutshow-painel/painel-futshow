@@ -3,7 +3,7 @@ import { CalendarClock, CarFront, CheckCircle2, ClipboardCheck, LogIn, LogOut, R
 import { exigirTela } from "@/lib/acesso";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDinheiro, inicioDoDiaISO } from "@/lib/datas";
-import { calcularResumoDoMes, mesAtual, nomeDoMes, oficinaPagaNoMes } from "@/lib/financeiro";
+import { mesAtual, nomeDoMes, oficinaPagaNoMes, totalDoMes } from "@/lib/financeiro";
 import type { Tela } from "@/lib/telas";
 import { lerConfig } from "@/lib/config";
 
@@ -73,7 +73,7 @@ export default async function Dashboard() {
     verOrcamentos ? contar("orcamentos").eq("situacao", "aberto") : null,
     verOrcamentos ? contar("orcamentos").eq("situacao", "aprovado") : null,
     verOrcamentos ? contar("orcamentos").eq("situacao", "concluido") : null,
-    acesso.verValores ? calcularResumoDoMes(mes) : null,
+    acesso.verValores ? totalDoMes(mes) : null,
     acesso.verValores ? oficinaPagaNoMes(mes) : null,
   ]);
 
@@ -152,9 +152,9 @@ export default async function Dashboard() {
             <Cartao
               href={tem("financeiro") ? "/financeiro" : undefined}
               icone={<Wallet size={18} />}
-              rotulo="Diárias até hoje"
+              rotulo="Diárias e serviços até hoje"
               texto={formatarDinheiro(resumo.total)}
-              detalhe={`${resumo.veiculos} veículo(s) · prévia do fechamento`}
+              detalhe={`${resumo.veiculos} veículo(s) · 0 KM + Seminovos · prévia`}
               destaque
             />
             <Cartao

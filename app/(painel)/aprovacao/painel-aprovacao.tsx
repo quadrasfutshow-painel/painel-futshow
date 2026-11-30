@@ -19,7 +19,15 @@ export type Pendente = {
   fotos: string[];
 };
 
-export function PainelAprovacao({ pendentes, tarifas }: { pendentes: Pendente[]; tarifas: Tarifa[] }) {
+export function PainelAprovacao({
+  pendentes,
+  tarifas,
+  diaria0km,
+}: {
+  pendentes: Pendente[];
+  tarifas: Tarifa[];
+  diaria0km: number; // diária sugerida para 0 KM (Configurações)
+}) {
   const [aberto, setAberto] = useState<Pendente | null>(null);
   const colunas: Categoria[] = ["0KM", "SEMINOVO"];
 
@@ -70,7 +78,7 @@ export function PainelAprovacao({ pendentes, tarifas }: { pendentes: Pendente[];
         })}
       </div>
 
-      {aberto && <Detalhe pendente={aberto} tarifas={tarifas} fechar={() => setAberto(null)} />}
+      {aberto && <Detalhe key={aberto.id} pendente={aberto} tarifas={tarifas} diaria0km={diaria0km} fechar={() => setAberto(null)} />}
     </>
   );
 }
@@ -78,15 +86,19 @@ export function PainelAprovacao({ pendentes, tarifas }: { pendentes: Pendente[];
 function Detalhe({
   pendente: p,
   tarifas,
+  diaria0km,
   fechar,
 }: {
   pendente: Pendente;
   tarifas: Tarifa[];
+  diaria0km: number;
   fechar: () => void;
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
-  const [valor, setValor] = useState("");
+  const [valor, setValor] = useState(
+    p.categoria === "0KM" && diaria0km > 0 ? diaria0km.toFixed(2).replace(".", ",") : "",
+  );
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");

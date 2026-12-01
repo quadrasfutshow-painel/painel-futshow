@@ -3,50 +3,68 @@ import Link from "next/link";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { diasNoPatio, formatarDataHora, formatarDinheiro } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
+import { NOME_CLIENTE, type ClienteOrcamento } from "@/lib/tipos";
 import { BotaoEtapa } from "./botao-etapa";
 
 type Linha = {
   id: string;
+  numero: number;
+  cliente: ClienteOrcamento;
+  placa: string;
   modelo: string | null;
-  situacao: "aprovado" | "concluido" | "pago";
+  situacao: "aprovado" | "em_servico" | "concluido" | "pago";
   aprovado_em: string;
+  em_servico_em: string | null;
   concluido_em: string | null;
   pago_em: string | null;
-  estadias: { veiculos: { placa: string } | null } | null;
   orcamento_itens: { quantidade: number; descricao: string; valor_unitario: number }[];
 };
 
-// Oficina: carros com orçamento aprovado, do "aguardando terminar" até o pagamento.
+// Oficina: orçamentos aprovados, de "pendente" (aguardando começar) até o pagamento.
 export default async function Oficina() {
   const acesso = await exigirTela("oficina");
   void acesso;
   const supabase = await criarClienteServidor();
   const campos =
-    "id, modelo, situacao, aprovado_em, concluido_em, pago_em, estadias(veiculos(placa)), orcamento_itens(quantidade, descricao, valor_unitario)";
+    "id, numero, cliente, placa, modelo, situacao, aprovado_em, em_servico_em, concluido_em, pago_em, orcamento_itens(quantidade, descricao, valor_unitario)";
 
   const [{ data: ativos }, { data: pagos }] = await Promise.all([
-    supabase.from("orcamentos").select(campos).in("situacao", ["aprovado", "concluido"]).order("aprovado_em"),
+    supabase.from("orcamentos").select(campos).in("situacao", ["aprovado", "em_servico", "concluido"]).order("aprovado_em"),
     supabase.from("orcamentos").select(campos).eq("situacao", "pago").order("pago_em", { ascending: false }).limit(10),
   ]);
   const lista = (ativos ?? []) as unknown as Linha[];
-  const emOficina = lista.filter((o) => o.situacao === "aprovado");
+  const pendentes = lista.filter((o) => o.situacao === "aprovado");
+  const emServico = lista.filter((o) => o.situacao === "em_servico");
   const concluidos = lista.filter((o) => o.situacao === "concluido");
   const pagosRecentes = (pagos ?? []) as unknown as Linha[];
 
   return (
     <div className="space-y-8">
-      <Secao titulo="Em oficina · aguardando terminar" quantidade={emOficina.length} vazio="Nenhum carro em oficina.">
-        {emOficina.map((o) => (
-          <Cartao key={o.id} o={o} detalhe={`Na oficina desde ${formatarDataHora(o.aprovado_em)}`} dias={diasNoPatio(o.aprovado_em)}>
-            <BotaoEtapa id={o.id} etapa="concluir" />
+      <Secao titulo="Pendentes · aprovados, aguardando começar" quantidade={pendentes.length} vazio="Nenhum orçamento pendente.">
+        {pendentes.map((o) => (
+          <Cartao key={o.id} o={o} detalhe={`Aprovado em ${formatarDataHora(o.aprovado_em)}`} dias={diasNoPatio(o.aprovado_em)}>
+            <BotaoEtapa id={o.id} para="em_servico" texto="Começar serviço" />
           </Cartao>
         ))}
       </Secao>
 
-      <Secao titulo="Concluídos · aguardando pagamento" quantidade={concluidos.length} vazio="Nenhum serviço aguardando pagamento.">
+      <Secao titulo="Em serviço" quantidade={emServico.length} vazio="Nenhum carro em serviço.">
+        {emServico.map((o) => (
+          <Cartao
+            key={o.id}
+            o={o}
+            detalhe={`Em serviço desde ${formatarDataHora(o.em_servico_em ?? o.aprovado_em)}`}
+            dias={diasNoPatio(o.em_servico_em ?? o.aprovado_em)}
+          >
+            <BotaoEtapa id={o.id} para="concluido" texto="Serviço finalizado" />
+          </Cartao>
+        ))}
+      </Secao>
+
+      <Secao titulo="Finalizados · aguardando pagamento" quantidade={concluidos.length} vazio="Nenhum serviço aguardando pagamento.">
         {concluidos.map((o) => (
-          <Cartao key={o.id} o={o} detalhe={`Concluído em ${formatarDataHora(o.concluido_em as string)}`}>
-            <BotaoEtapa id={o.id} etapa="pagar" />
+          <Cartao key={o.id} o={o} detalhe={`Finalizado em ${formatarDataHora(o.concluido_em as string)}`}>
+            <BotaoEtapa id={o.id} para="pago" texto="Marcar como pago" />
           </Cartao>
         ))}
       </Secao>
@@ -96,14 +114,16 @@ function Cartao({
   dias?: number;
   children?: React.ReactNode;
 }) {
-  const placa = o.estadias?.veiculos?.placa ?? "";
   const total = o.orcamento_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0);
   return (
     <li className="flex flex-col rounded-2xl border border-borda bg-painel p-4">
       <div className="flex items-start justify-between gap-2">
         <Link href={`/orcamentos/${o.id}`} className="hover:text-marca">
-          <span className="block text-xl font-bold tracking-wider">{formatarPlaca(placa)}</span>
-          {o.modelo && <span className="text-sm text-suave">{o.modelo}</span>}
+          <span className="block text-xl font-bold tracking-wider">{formatarPlaca(o.placa)}</span>
+          <span className="text-sm text-suave">
+            Nº {o.numero} · {NOME_CLIENTE[o.cliente]}
+            {o.modelo ? ` · ${o.modelo}` : ""}
+          </span>
         </Link>
         <span className="text-right">
           <span className="block font-semibold">{formatarDinheiro(total)}</span>

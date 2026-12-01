@@ -3,7 +3,17 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, diasNoPatio, formatarDataHora, formatarDia, formatarDinheiro } from "@/lib/datas";
 import { centavos } from "@/lib/diarias";
 import { lerConfig } from "@/lib/config";
-import { NOME_CATEGORIA, NOME_SITUACAO_ORCAMENTO, type Categoria, type SituacaoOrcamento } from "@/lib/tipos";
+import {
+  CLIENTES_ORCAMENTO,
+  NOME_CATEGORIA,
+  NOME_CLIENTE,
+  NOME_SITUACAO_ORCAMENTO,
+  SITUACOES_ORCAMENTO,
+  contaNaOficina,
+  type Categoria,
+  type ClienteOrcamento,
+  type SituacaoOrcamento,
+} from "@/lib/tipos";
 
 // ---------------------------------------------------------------------------
 // Formato comum: a mesma estrutura vira a tabela da tela e o Excel.
@@ -25,12 +35,13 @@ export type Relatorio = {
 export const TIPOS = [
   { chave: "patio", nome: "Posição do pátio" },
   { chave: "movimento", nome: "Entradas e saídas" },
+  { chave: "oficina", nome: "Relatório da oficina (mês)" },
   { chave: "orcamentos", nome: "Orçamentos" },
   { chave: "retiradas", nome: "Retiradas" },
 ] as const;
 export type TipoRelatorio = (typeof TIPOS)[number]["chave"];
 
-export type Filtro = { tipo: TipoRelatorio; data: string; de: string; ate: string; erro?: string };
+export type Filtro = { tipo: TipoRelatorio; data: string; de: string; ate: string; mes: string; erro?: string };
 
 const DIA = 86_400_000;
 const somarDias = (dia: string, n: number) =>
@@ -39,7 +50,7 @@ const inicioISO = (dia: string) => new Date(`${dia}T00:00:00-03:00`).toISOString
 const diaValido = (v: unknown): v is string =>
   typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`));
 
-/** Lê o filtro do endereço (?r=...&data=...&de=...&ate=...), com padrões seguros. */
+/** Lê o filtro do endereço (?r=...&data=...&de=...&ate=...&mes=...), com padrões seguros. */
 export function lerFiltro(p: Record<string, string | string[] | undefined>): Filtro {
   const hoje = dataSP();
   const tipo = (TIPOS.find((t) => t.chave === p.r)?.chave ?? "patio") as TipoRelatorio;
@@ -47,13 +58,14 @@ export function lerFiltro(p: Record<string, string | string[] | undefined>): Fil
   if (data > hoje) data = hoje;
   let de = diaValido(p.de) ? p.de : `${hoje.slice(0, 8)}01`;
   let ate = diaValido(p.ate) ? p.ate : hoje;
+  const mes = typeof p.mes === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(p.mes) ? p.mes : hoje.slice(0, 7);
   let erro: string | undefined;
   if (de > ate) [de, ate] = [ate, de];
   if ((Date.parse(ate) - Date.parse(de)) / DIA > 366) {
     erro = "Período maior que 1 ano: mostrando só os 366 dias a partir do início.";
     ate = somarDias(de, 366);
   }
-  return { tipo, data, de, ate, erro };
+  return { tipo, data, de, ate, mes, erro };
 }
 
 /** Busca todas as linhas, de 1000 em 1000 (o limite de cada consulta). */
@@ -84,6 +96,7 @@ export function semValores(r: Relatorio): Relatorio {
 export async function gerarRelatorio(f: Filtro): Promise<Relatorio> {
   if (f.tipo === "movimento") return movimento(f.de, f.ate);
   if (f.tipo === "orcamentos") return orcamentos(f.de, f.ate);
+  if (f.tipo === "oficina") return relatorioOficina(f.mes);
   if (f.tipo === "retiradas") return retiradas(f.de, f.ate);
   return posicaoPatio(f.data);
 }
@@ -246,17 +259,19 @@ async function movimento(de: string, ate: string): Promise<Relatorio> {
 // ---------------------------------------------------------------------------
 
 type OrcamentoRel = {
+  numero: number;
+  cliente: ClienteOrcamento;
+  placa: string;
   data: string;
   modelo: string | null;
   situacao: SituacaoOrcamento;
   aprovado_em: string | null;
   concluido_em: string | null;
   pago_em: string | null;
-  estadias: { veiculos: { placa: string } | null } | null;
   orcamento_itens: { quantidade: number; valor_unitario: number }[];
 };
 
-const NOME_CURTO_ORCAMENTO: Record<SituacaoOrcamento, string> = { ...NOME_SITUACAO_ORCAMENTO, concluido: "Concluído" };
+const NOME_CURTO_ORCAMENTO = NOME_SITUACAO_ORCAMENTO;
 const diaDe = (iso: string | null) => (iso ? formatarDia(dataSP(new Date(iso))) : "");
 
 async function orcamentos(de: string, ate: string): Promise<Relatorio> {
@@ -264,11 +279,11 @@ async function orcamentos(de: string, ate: string): Promise<Relatorio> {
   const lista = await todas<OrcamentoRel>((a, b) =>
     supabase
       .from("orcamentos")
-      .select("data, modelo, situacao, aprovado_em, concluido_em, pago_em, estadias(veiculos(placa)), orcamento_itens(quantidade, valor_unitario)")
+      .select("numero, cliente, placa, data, modelo, situacao, aprovado_em, concluido_em, pago_em, orcamento_itens(quantidade, valor_unitario)")
       .gte("data", de)
       .lte("data", ate)
       .order("data")
-      .order("id")
+      .order("numero")
       .range(a, b),
   );
 
@@ -280,25 +295,29 @@ async function orcamentos(de: string, ate: string): Promise<Relatorio> {
     const g = comTotal.filter((x) => x.o.situacao === s);
     return { quantidade: g.length, total: centavos(g.reduce((t, x) => t + x.total, 0)) };
   };
-  const ordem: SituacaoOrcamento[] = ["aberto", "aprovado", "concluido", "pago", "cancelado"];
+  const ordem = SITUACOES_ORCAMENTO;
   const validos = comTotal.filter((x) => x.o.situacao !== "cancelado");
 
   return {
     titulo: "Orçamentos",
     filtro: periodo(de, ate),
     colunas: [
+      { titulo: "Nº", tipo: "numero", largura: 7 },
       { titulo: "Data", largura: 11 },
+      { titulo: "Cliente", largura: 18 },
       { titulo: "Placa", tipo: "placa", largura: 12 },
       { titulo: "Modelo", largura: 22 },
       { titulo: "Situação", largura: 14 },
       { titulo: "Valor", tipo: "dinheiro", largura: 14, valor: true },
       { titulo: "Aprovado em", largura: 12 },
-      { titulo: "Concluído em", largura: 12 },
+      { titulo: "Finalizado em", largura: 13 },
       { titulo: "Pago em", largura: 12 },
     ],
     linhas: comTotal.map(({ o, total }) => [
+      o.numero,
       formatarDia(o.data),
-      o.estadias?.veiculos?.placa ?? "",
+      NOME_CLIENTE[o.cliente],
+      o.placa,
       o.modelo ?? "",
       NOME_CURTO_ORCAMENTO[o.situacao],
       total,
@@ -316,6 +335,117 @@ async function orcamentos(de: string, ate: string): Promise<Relatorio> {
         const g = grupo(s);
         return { rotulo: NOME_CURTO_ORCAMENTO[s], valor: String(g.quantidade), dinheiro: formatarDinheiro(g.total) };
       }),
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Relatório da oficina do mês (no formato da planilha de gerenciamento)
+//     Mês do orçamento = mês da entrada; "após dia 25" = lança no mês seguinte.
+//     Stellantis Ticket entra sempre; os demais a partir de aprovado (Pendente).
+// ---------------------------------------------------------------------------
+
+type OrcamentoOficina = {
+  numero: number;
+  cliente: ClienteOrcamento;
+  placa: string;
+  data: string;
+  modelo: string | null;
+  situacao: SituacaoOrcamento;
+  nota_fiscal: string | null;
+  apos_dia_25: boolean;
+  os: string | null;
+  orcamento_itens: { ordem: number; quantidade: number; descricao: string; valor_unitario: number }[];
+};
+
+const mesSeguinte = (mes: string) => {
+  const [a, m] = mes.split("-").map(Number);
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+};
+const mesAnterior = (mes: string) => {
+  const [a, m] = mes.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+};
+/** Mês em que o orçamento entra no relatório. */
+export const mesDoOrcamento = (data: string, aposDia25: boolean) => (aposDia25 ? mesSeguinte(data.slice(0, 7)) : data.slice(0, 7));
+
+const NOME_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+async function relatorioOficina(mes: string): Promise<Relatorio> {
+  const supabase = await criarClienteServidor();
+  const { oficinaAliquota } = await lerConfig();
+  const fimDoMes = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  // Busca também o mês anterior, por causa dos orçamentos "após dia 25".
+  const lista = await todas<OrcamentoOficina>((a, b) =>
+    supabase
+      .from("orcamentos")
+      .select("numero, cliente, placa, data, modelo, situacao, nota_fiscal, apos_dia_25, os, orcamento_itens(ordem, quantidade, descricao, valor_unitario)")
+      .gte("data", `${mesAnterior(mes)}-01`)
+      .lte("data", fimDoMes)
+      .neq("situacao", "cancelado")
+      .order("numero")
+      .range(a, b),
+  );
+
+  const doMes = lista.filter((o) => mesDoOrcamento(o.data, o.apos_dia_25) === mes && contaNaOficina(o.cliente, o.situacao));
+  const ficamProProximo = lista.filter((o) => o.data.startsWith(mes) && o.apos_dia_25 && contaNaOficina(o.cliente, o.situacao));
+  const ordemCliente = (c: ClienteOrcamento) => CLIENTES_ORCAMENTO.indexOf(c);
+  const linhas = doMes
+    .map((o) => {
+      const bruto = centavos(o.orcamento_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0));
+      const imposto = centavos((bruto * oficinaAliquota) / 100);
+      return { o, bruto, imposto, liquido: centavos(bruto - imposto) };
+    })
+    .sort((x, y) => ordemCliente(x.o.cliente) - ordemCliente(y.o.cliente) || x.o.numero - y.o.numero);
+
+  const soma = (l: typeof linhas, k: "bruto" | "imposto" | "liquido") => centavos(l.reduce((s, x) => s + x[k], 0));
+  const aliquota = `${String(oficinaAliquota).replace(".", ",")}%`;
+  const [ano, m] = mes.split("-");
+
+  return {
+    titulo: "Relatório da oficina",
+    filtro: `${NOME_MES[Number(m) - 1]} de ${ano}`,
+    colunas: [
+      { titulo: "Cliente", largura: 18 },
+      { titulo: "Nº", tipo: "numero", largura: 7 },
+      { titulo: "Pedido / Nota fiscal", largura: 18 },
+      { titulo: "Após dia 25", largura: 11 },
+      { titulo: "Observação (OS)", largura: 16 },
+      { titulo: "Entrada", largura: 11 },
+      { titulo: "Placa", tipo: "placa", largura: 12 },
+      { titulo: "Modelo", largura: 14 },
+      { titulo: "Situação", largura: 12 },
+      { titulo: "Peça / descrição", largura: 40 },
+      { titulo: "Valor orçamento", tipo: "dinheiro", largura: 15, valor: true },
+      { titulo: `Nota fiscal ${aliquota}`, tipo: "dinheiro", largura: 14, valor: true },
+      { titulo: "Valor líquido", tipo: "dinheiro", largura: 15, valor: true },
+    ],
+    linhas: linhas.map(({ o, bruto, imposto, liquido }) => [
+      NOME_CLIENTE[o.cliente],
+      o.numero,
+      o.nota_fiscal ?? "",
+      o.apos_dia_25 ? "Sim" : "",
+      o.os ? `OS ${o.os}` : "",
+      formatarDia(o.data),
+      o.placa,
+      o.modelo ?? "",
+      NOME_SITUACAO_ORCAMENTO[o.situacao],
+      [...o.orcamento_itens].sort((a, b) => a.ordem - b.ordem).map((i) => i.descricao).join(" + "),
+      bruto,
+      imposto,
+      liquido,
+    ]),
+    resumo: [
+      { rotulo: "Valor bruto", valor: `${linhas.length} orçamento(s)`, dinheiro: formatarDinheiro(soma(linhas, "bruto")) },
+      { rotulo: `Nota fiscal (${aliquota})`, valor: "imposto", dinheiro: formatarDinheiro(soma(linhas, "imposto")) },
+      { rotulo: "Valor líquido", valor: "bruto − imposto", dinheiro: formatarDinheiro(soma(linhas, "liquido")) },
+      { rotulo: "Sem nota fiscal", valor: String(linhas.filter((x) => !x.o.nota_fiscal).length) },
+      ...CLIENTES_ORCAMENTO.map((c) => linhas.filter((x) => x.o.cliente === c))
+        .filter((g) => g.length > 0)
+        .map((g) => ({ rotulo: NOME_CLIENTE[g[0].o.cliente], valor: `${g.length} orçamento(s)`, dinheiro: formatarDinheiro(soma(g, "bruto")) })),
+      ...(ficamProProximo.length
+        ? [{ rotulo: "Ficam para o mês seguinte (após dia 25)", valor: String(ficamProProximo.length) }]
+        : []),
     ],
   };
 }

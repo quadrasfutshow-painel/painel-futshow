@@ -2,19 +2,19 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { concluirServico, marcarPago } from "../orcamentos/actions";
+import { mudarSituacao } from "../orcamentos/actions";
+import type { SituacaoOrcamento } from "@/lib/tipos";
 
-export function BotaoEtapa({ id, etapa }: { id: string; etapa: "concluir" | "pagar" }) {
+export function BotaoEtapa({ id, para, texto }: { id: string; para: SituacaoOrcamento; texto: string }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [confirmar, setConfirmar] = useState(false);
   const [erro, setErro] = useState("");
-  const texto = etapa === "concluir" ? "Serviço concluído" : "Marcar como pago";
 
   function executar() {
     setErro("");
     iniciar(async () => {
-      const r = etapa === "concluir" ? await concluirServico(id) : await marcarPago(id);
+      const r = await mudarSituacao(id, para);
       if (!r.ok) return setErro(r.erro);
       setConfirmar(false);
       router.refresh();

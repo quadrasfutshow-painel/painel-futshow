@@ -17,14 +17,24 @@ begin
   select coalesce(array_agg(id), '{}') into veics from public.veiculos where placa like 'TST%';
   select coalesce(array_agg(id), '{}') into ests from public.estadias where veiculo_id = any (veics);
   select coalesce(array_agg(id), '{}') into orcs from public.orcamentos where estadia_id = any (ests);
+  -- Orçamentos com placa TST feitos com o carro fora do pátio (coluna "placa" existe desde 01/12/2026).
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'orcamentos' and column_name = 'placa') then
+    execute 'select coalesce(array_agg(id), $2) from public.orcamentos where id = any ($1) or placa like ''TST%'''
+      into orcs using orcs, '{}'::uuid[];
+  end if;
 
   insert into limpeza
     select 'pastas_de_fotos', count(*)::int, string_agg(distinct split_part(caminho, '/', 1), ', ')
     from public.estadia_fotos where estadia_id = any (ests);
 
-  delete from public.orcamento_itens where orcamento_id in
-    (select id from public.orcamentos where estadia_id = any (ests));
-  delete from public.orcamentos where estadia_id = any (ests);
+  delete from public.orcamento_itens where orcamento_id = any (orcs);
+  delete from public.orcamentos where id = any (orcs);
+  get diagnostics n = row_count;
+  insert into limpeza values ('orçamentos apagados', n, null);
+  -- O próximo Nº de orçamento continua logo depois do último que sobrou (os testes não "gastam" números).
+  if to_regclass('public.orcamentos_numero_seq') is not null then
+    execute 'select setval(''public.orcamentos_numero_seq'', coalesce((select max(numero) from public.orcamentos), 0) + 1, false)';
+  end if;
   -- Fechamentos: tira as linhas de teste (mesmo de fechamento já enviado) e acerta os totais.
   if exists (select 1 from pg_trigger where tgname = 'proteger_fechamento_enviado') then
     execute 'alter table public.fechamento_itens disable trigger proteger_fechamento_enviado';
@@ -54,7 +64,7 @@ begin
 
   -- Remove também o rastro de auditoria desses testes (inclusive o das próprias exclusões).
   delete from public.auditoria
-    where registro_id = any (select unnest(veics)::text union select unnest(ests)::text)
+    where registro_id = any (select unnest(veics)::text union select unnest(ests)::text union select unnest(orcs)::text)
        or (depois ->> 'estadia_id')::text = any (select unnest(ests)::text)
        or (antes ->> 'estadia_id')::text = any (select unnest(ests)::text)
        or (depois ->> 'orcamento_id')::text = any (select unnest(orcs)::text)

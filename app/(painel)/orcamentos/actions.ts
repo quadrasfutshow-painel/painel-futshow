@@ -5,8 +5,17 @@ import { podeUsarAlguma } from "@/lib/acesso";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP } from "@/lib/datas";
+import { normalizarPlaca, placaValida } from "@/lib/placa";
 import { centavos } from "@/lib/valores";
-import type { ItemOrcamento, Resultado } from "@/lib/tipos";
+import {
+  CLIENTES_ORCAMENTO,
+  NOME_SITUACAO_ORCAMENTO,
+  SITUACOES_ORCAMENTO,
+  type ClienteOrcamento,
+  type ItemOrcamento,
+  type Resultado,
+  type SituacaoOrcamento,
+} from "@/lib/tipos";
 
 async function usuarioAtual() {
   const supabase = await criarClienteServidor();
@@ -17,22 +26,31 @@ async function usuarioAtual() {
 function atualizarTelas(id?: string) {
   revalidatePath("/orcamentos");
   revalidatePath("/oficina");
+  revalidatePath("/relatorios");
   if (id) revalidatePath(`/orcamentos/${id}`);
 }
 
+const texto = (v: string, max: number) => v.trim().toUpperCase().slice(0, max) || null;
+
 export type DadosOrcamento = {
   id?: string; // vazio = novo
-  estadiaId: string;
+  cliente: ClienteOrcamento;
+  placa: string;
   modelo: string;
-  data: string; // "2026-11-28"
+  data: string; // "2026-11-28" — quando o orçamento foi criado para enviar ao cliente
+  os: string;
+  notaFiscal: string;
+  aposDia25: boolean;
   observacoes: string;
   itens: ItemOrcamento[];
 };
 
-// Cria ou atualiza um orçamento (só enquanto estiver "aberto").
+// Cria ou atualiza um orçamento (não muda depois de pago ou cancelado).
 export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<{ id: string }>> {
   if (!(await podeUsarAlguma(["orcamentos"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  if (!dados.estadiaId) return { ok: false, erro: "Escolha o veículo." };
+  if (!CLIENTES_ORCAMENTO.includes(dados.cliente)) return { ok: false, erro: "Escolha o cliente." };
+  const placa = normalizarPlaca(dados.placa);
+  if (!placaValida(placa)) return { ok: false, erro: "Placa inválida (ex.: ABC1D23)." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dados.data)) return { ok: false, erro: "Data inválida." };
   if (dados.data > dataSP()) return { ok: false, erro: "A data não pode estar no futuro." };
 
@@ -57,10 +75,24 @@ export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 
+  // Se a placa está no pátio, o orçamento fica ligado a essa passagem (aparece na ficha do veículo).
+  const { data: noPatio } = await supabase
+    .from("estadias")
+    .select("id, veiculos!inner(placa)")
+    .eq("situacao", "no_patio")
+    .eq("veiculos.placa", placa)
+    .limit(1)
+    .maybeSingle();
+
   const campos = {
-    estadia_id: dados.estadiaId,
-    modelo: dados.modelo.trim().toUpperCase() || null,
+    cliente: dados.cliente,
+    placa,
+    estadia_id: (noPatio?.id as string | undefined) ?? null,
+    modelo: texto(dados.modelo, 40),
     data: dados.data,
+    os: texto(dados.os, 40),
+    nota_fiscal: texto(dados.notaFiscal, 60),
+    apos_dia_25: Boolean(dados.aposDia25),
     observacoes: dados.observacoes.trim() || null,
   };
 
@@ -72,15 +104,19 @@ export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<
     if (error) return { ok: false, erro: "Não foi possível criar o orçamento. Tente novamente." };
     id = data.id as string;
   } else {
+    // Ao editar, mantém a ligação com o pátio que já existia se a placa não mudou.
+    const { data: atual } = await supabase.from("orcamentos").select("placa, estadia_id").eq("id", id).maybeSingle();
+    if (atual && atual.placa === placa && atual.estadia_id) campos.estadia_id = atual.estadia_id as string;
+
     const { data, error } = await supabase
       .from("orcamentos")
       .update(campos)
       .eq("id", id)
-      .eq("situacao", "aberto")
+      .not("situacao", "in", "(pago,cancelado)")
       .select("id, orcamento_itens(id)")
       .maybeSingle();
     if (error) return { ok: false, erro: "Não foi possível salvar. Tente novamente." };
-    if (!data) return { ok: false, erro: "Só é possível editar orçamento aberto." };
+    if (!data) return { ok: false, erro: "Orçamento pago ou cancelado não pode ser editado." };
     antigos = (data.orcamento_itens as { id: string }[]).map((i) => i.id);
   }
 
@@ -95,87 +131,76 @@ export async function salvarOrcamento(dados: DadosOrcamento): Promise<Resultado<
   return { ok: true, dados: { id } };
 }
 
-// Aprovado: o carro passa para a Oficina ("em oficina, aguardando terminar").
-export async function aprovarOrcamento(id: string): Promise<Resultado> {
+// Nota fiscal, OS e "após dia 25" podem ser preenchidos a qualquer momento (a nota sai depois do serviço).
+export async function salvarNota(
+  id: string,
+  dados: { notaFiscal: string; os: string; aposDia25: boolean },
+): Promise<Resultado> {
   if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 
   const { data, error } = await supabase
     .from("orcamentos")
-    .update({ situacao: "aprovado", aprovado_em: new Date().toISOString(), aprovado_por: usuarioId })
+    .update({ nota_fiscal: texto(dados.notaFiscal, 60), os: texto(dados.os, 40), apos_dia_25: Boolean(dados.aposDia25) })
     .eq("id", id)
-    .eq("situacao", "aberto")
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, erro: "Não foi possível aprovar. Tente novamente." };
-  if (!data) return { ok: false, erro: "Este orçamento não está mais aberto." };
+  if (error) return { ok: false, erro: "Não foi possível salvar. Tente novamente." };
+  if (!data) return { ok: false, erro: "Orçamento não encontrado." };
 
   atualizarTelas(id);
   return { ok: true, dados: undefined };
 }
 
-// Cancelado (aberto ou em oficina). Nada é apagado; o motivo fica nas observações.
-export async function cancelarOrcamento(id: string, motivo: string): Promise<Resultado> {
+// Campos de data/quem de cada etapa. Ao pular etapas, as anteriores ficam marcadas com a mesma data.
+const ETAPAS: { situacao: SituacaoOrcamento; em: string; por: string }[] = [
+  { situacao: "enviado", em: "enviado_em", por: "enviado_por" },
+  { situacao: "aprovado", em: "aprovado_em", por: "aprovado_por" },
+  { situacao: "em_servico", em: "em_servico_em", por: "em_servico_por" },
+  { situacao: "concluido", em: "concluido_em", por: "concluido_por" },
+  { situacao: "pago", em: "pago_em", por: "pago_por" },
+];
+
+// Muda a situação (qualquer uma das opções). Cancelar pede o motivo, que vai para as observações.
+export async function mudarSituacao(id: string, nova: SituacaoOrcamento, motivo = ""): Promise<Resultado> {
   if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  const texto = motivo.trim();
-  if (!texto) return { ok: false, erro: "Informe o motivo do cancelamento." };
+  if (!SITUACOES_ORCAMENTO.includes(nova)) return { ok: false, erro: "Situação inválida." };
+  if (nova === "cancelado" && !motivo.trim()) return { ok: false, erro: "Informe o motivo do cancelamento." };
 
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
 
-  const { data: atual } = await supabase.from("orcamentos").select("observacoes").eq("id", id).maybeSingle();
-  const observacoes = [atual?.observacoes, `Cancelado: ${texto}`].filter(Boolean).join("\n");
+  const { data: atual } = await supabase
+    .from("orcamentos")
+    .select("situacao, observacoes, enviado_em, aprovado_em, em_servico_em, concluido_em, pago_em")
+    .eq("id", id)
+    .maybeSingle();
+  if (!atual) return { ok: false, erro: "Orçamento não encontrado." };
+  if (atual.situacao === nova) return { ok: false, erro: `O orçamento já está como ${NOME_SITUACAO_ORCAMENTO[nova]}.` };
+
+  const agora = new Date().toISOString();
+  const mudancas: Record<string, string | null> = { situacao: nova };
+  const posicao = ETAPAS.findIndex((e) => e.situacao === nova);
+  for (const etapa of ETAPAS.slice(0, posicao + 1)) {
+    if (!(atual as Record<string, unknown>)[etapa.em]) {
+      mudancas[etapa.em] = agora;
+      mudancas[etapa.por] = usuarioId;
+    }
+  }
+  if (nova === "cancelado") {
+    mudancas.observacoes = [atual.observacoes, `Cancelado: ${motivo.trim()}`].filter(Boolean).join("\n");
+  }
 
   const { data, error } = await supabase
     .from("orcamentos")
-    .update({ situacao: "cancelado", observacoes })
+    .update(mudancas)
     .eq("id", id)
-    .in("situacao", ["aberto", "aprovado"])
+    .eq("situacao", atual.situacao)
     .select("id")
     .maybeSingle();
-  if (error) return { ok: false, erro: "Não foi possível cancelar. Tente novamente." };
-  if (!data) return { ok: false, erro: "Este orçamento não pode mais ser cancelado." };
-
-  atualizarTelas(id);
-  return { ok: true, dados: undefined };
-}
-
-// Oficina: serviço terminado → aguardando pagamento.
-export async function concluirServico(id: string): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  const { supabase, usuarioId } = await usuarioAtual();
-  if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
-
-  const { data, error } = await supabase
-    .from("orcamentos")
-    .update({ situacao: "concluido", concluido_em: new Date().toISOString(), concluido_por: usuarioId })
-    .eq("id", id)
-    .eq("situacao", "aprovado")
-    .select("id")
-    .maybeSingle();
-  if (error) return { ok: false, erro: "Não foi possível concluir. Tente novamente." };
-  if (!data) return { ok: false, erro: "Este serviço não está mais em oficina." };
-
-  atualizarTelas(id);
-  return { ok: true, dados: undefined };
-}
-
-// Oficina: pagamento recebido.
-export async function marcarPago(id: string): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["orcamentos", "oficina"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  const { supabase, usuarioId } = await usuarioAtual();
-  if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
-
-  const { data, error } = await supabase
-    .from("orcamentos")
-    .update({ situacao: "pago", pago_em: new Date().toISOString(), pago_por: usuarioId })
-    .eq("id", id)
-    .eq("situacao", "concluido")
-    .select("id")
-    .maybeSingle();
-  if (error) return { ok: false, erro: "Não foi possível marcar como pago. Tente novamente." };
-  if (!data) return { ok: false, erro: "Este orçamento não está aguardando pagamento." };
+  if (error) return { ok: false, erro: "Não foi possível mudar a situação. Tente novamente." };
+  if (!data) return { ok: false, erro: "O orçamento mudou enquanto você editava. Atualize a página." };
 
   atualizarTelas(id);
   return { ok: true, dados: undefined };

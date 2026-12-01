@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CampoConfig, Config } from "@/lib/config";
 import { salvarConfig } from "./actions";
 
-type Item = { campo: CampoConfig; titulo: string; ajuda: string; unidade: "dias" | "diárias" | "R$"; cobranca: boolean };
+type Item = { campo: CampoConfig; titulo: string; ajuda: string; unidade: "dias" | "diárias" | "R$" | "%"; cobranca: boolean };
 
 const GRUPOS: { titulo: string; itens: Item[] }[] = [
   {
@@ -35,12 +35,13 @@ const GRUPOS: { titulo: string; itens: Item[] }[] = [
     titulo: "Geral",
     itens: [
       { campo: "alertaDias", titulo: "Aviso de carro parado", ajuda: "Mostra \"há mais de X dias\" no Dashboard e na Posição do pátio.", unidade: "dias", cobranca: false },
+      { campo: "oficinaAliquota", titulo: "Imposto da nota fiscal (oficina)", ajuda: "Alíquota descontada do valor do orçamento no relatório da oficina (valor líquido).", unidade: "%", cobranca: true },
     ],
   },
 ];
 const ITENS = GRUPOS.flatMap((g) => g.itens);
 
-const paraTexto = (item: Item, v: number) => (item.unidade === "R$" ? v.toFixed(2).replace(".", ",") : String(v));
+const paraTexto = (item: Item, v: number) => (item.unidade === "R$" || item.unidade === "%" ? v.toFixed(2).replace(".", ",") : String(v));
 const paraNumero = (t: string) => Number(t.trim().replace(/\./g, "").replace(",", "."));
 
 export function FormRegras({ atual }: { atual: Config }) {
@@ -81,7 +82,7 @@ export function FormRegras({ atual }: { atual: Config }) {
               <span className="flex items-center gap-2">
                 {i.unidade === "R$" && <span className="text-sm text-suave">R$</span>}
                 <input
-                  inputMode={i.unidade === "R$" ? "decimal" : "numeric"}
+                  inputMode={i.unidade === "R$" || i.unidade === "%" ? "decimal" : "numeric"}
                   value={textos[i.campo]}
                   onChange={(e) => {
                     setTextos({ ...textos, [i.campo]: e.target.value.replace(/[^0-9,.]/g, "") });

@@ -57,6 +57,7 @@ const NOME_CONFIG: Record<string, string> = {
   zerokm_combustivel: "Combustível 0 KM (R$)",
   zerokm_abastecimento: "Abastecimento 0 KM (R$)",
   zerokm_movimentacao: "Movimentação 0 KM (R$)",
+  oficina_aliquota_nf: "Imposto da nota fiscal da oficina (%)",
 };
 const NOME_CAT_FECHAMENTO: Record<string, string> = { "0KM": " · 0 KM", SEMINOVO: " · Seminovos" };
 const SITUACAO_RETIRADA: Record<string, string> = {
@@ -101,8 +102,9 @@ function descrever(r: Registro): string {
       return r.acao === "DELETE" ? "Foto removida" : "Foto adicionada";
 
     case "orcamentos": {
-      if (r.acao === "INSERT") return `Orçamento criado${d.modelo ? ` · ${txt(d.modelo)}` : ""}`;
+      if (r.acao === "INSERT") return `Orçamento${d.numero ? ` Nº ${txt(d.numero)}` : ""} criado${d.modelo ? ` · ${txt(d.modelo)}` : ""}`;
       if (mudou("situacao")) return `Orçamento: ${NOME_SITUACAO_ORCAMENTO[a.situacao as SituacaoOrcamento] ?? ""} → ${NOME_SITUACAO_ORCAMENTO[d.situacao as SituacaoOrcamento] ?? ""}`;
+      if (mudou("nota_fiscal")) return d.nota_fiscal ? `Orçamento: nota fiscal ${txt(d.nota_fiscal)}` : "Orçamento: nota fiscal removida";
       return "Orçamento editado";
     }
 
@@ -194,7 +196,7 @@ export async function lerHistorico(de: string, ate: string, placaFiltro: string)
     return saida;
   };
 
-  const orcs = await lote(orcamentoIds, (l) => supabase.from("orcamentos").select("id, estadia_id").in("id", l));
+  const orcs = await lote(orcamentoIds, (l) => supabase.from("orcamentos").select("id, estadia_id, placa").in("id", l));
   for (const o of orcs) estadiaIds.add(txt(o.estadia_id));
   const [ests, veics, perfis] = await Promise.all([
     lote(estadiaIds, (l) => supabase.from("estadias").select("id, veiculo_id").in("id", l)),
@@ -206,13 +208,14 @@ export async function lerHistorico(de: string, ate: string, placaFiltro: string)
 
   const placaDoVeiculo = new Map([...veics, ...veicsExtra].map((v) => [txt(v.id), txt(v.placa)]));
   const placaDaEstadia = new Map(ests.map((e) => [txt(e.id), placaDoVeiculo.get(txt(e.veiculo_id)) ?? ""]));
-  const placaDoOrcamento = new Map(orcs.map((o) => [txt(o.id), placaDaEstadia.get(txt(o.estadia_id)) ?? ""]));
+  const placaDoOrcamento = new Map(orcs.map((o) => [txt(o.id), txt(o.placa) || (placaDaEstadia.get(txt(o.estadia_id)) ?? "")]));
   const nomes = new Map((perfis.data ?? []).map((p) => [txt(p.id), txt(p.nome || p.login)]));
 
   const placaDe = (r: Registro): string => {
     if (r.tabela === "veiculos") return placaDoVeiculo.get(txt(r.registro_id)) ?? campo(r, "placa");
     if (r.tabela === "estadias") return placaDaEstadia.get(txt(r.registro_id)) ?? "";
     if (r.tabela === "orcamento_itens") return placaDoOrcamento.get(campo(r, "orcamento_id")) ?? "";
+    if (r.tabela === "orcamentos" && campo(r, "placa")) return campo(r, "placa");
     if (["orcamentos", "estadia_diarias", "estadia_fotos", "agendamentos"].includes(r.tabela))
       return placaDaEstadia.get(campo(r, "estadia_id")) ?? "";
     return "";

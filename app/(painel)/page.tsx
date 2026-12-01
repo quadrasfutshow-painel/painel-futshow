@@ -70,8 +70,8 @@ export default async function Dashboard() {
           .neq("situacao", "cancelado")
           .order("hora", { nullsFirst: false })
       : null,
-    verOrcamentos ? contar("orcamentos").eq("situacao", "aberto") : null,
-    verOrcamentos ? contar("orcamentos").eq("situacao", "aprovado") : null,
+    verOrcamentos ? contar("orcamentos").in("situacao", ["aberto", "enviado"]) : null,
+    verOrcamentos ? contar("orcamentos").in("situacao", ["aprovado", "em_servico"]) : null,
     verOrcamentos ? contar("orcamentos").eq("situacao", "concluido") : null,
     acesso.verValores ? totalDoMes(mes) : null,
     acesso.verValores ? oficinaPagaNoMes(mes) : null,
@@ -129,7 +129,7 @@ export default async function Dashboard() {
             icone={<ReceiptText size={18} />}
             rotulo="Orçamentos abertos"
             valor={n(orcAbertos)}
-            detalhe="aguardando aprovação"
+            detalhe="abertos ou enviados, aguardando aprovação"
           />
         )}
         {verOrcamentos && (
@@ -138,7 +138,7 @@ export default async function Dashboard() {
             icone={<Sparkles size={18} />}
             rotulo="Em oficina"
             valor={n(orcOficina)}
-            detalhe={`${n(orcConcluidos)} concluído(s) aguardando pagamento`}
+            detalhe={`pendentes ou em serviço · ${n(orcConcluidos)} finalizado(s) aguardando pagamento`}
           />
         )}
       </div>

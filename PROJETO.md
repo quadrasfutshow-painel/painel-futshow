@@ -93,13 +93,24 @@ Removidos: **Lavagem** e **Retiradas** (a saída passa a ser registrada na ficha
 - **Registrar saída** (botão na ficha): **como o carro saiu** (obrigatório, **texto livre**) e **condutor** (opcional). Data, hora e operador gravados automaticamente.
 - Saída só de veículo aprovado (o banco já bloqueia).
 
-### Orçamentos e Oficina (separados em 28/11/2026)
-Fluxo: **Aberto → Aprovado (vai para a Oficina, "aguardando terminar") → Serviço concluído → Pago**; Aberto/Aprovado → Cancelado (motivo obrigatório).
-- **Orçamentos:** só Stellantis e placa do pátio, por enquanto (decidido em 28/11/2026); **modelo digitado só aqui**.
-  Serviços linha a linha: **nº do item automático, descrição e valor** (sem multiplicar — na planilha atual "UNIDADES"
-  é o número do item); valor em branco = R$ 0 ("precisa analisar"); **total = soma dos valores** (calculado pelo banco).
-  Editável só enquanto aberto. **PDF no modelo da planilha** (faixa preta com logo e endereço, Cliente, Data, Veículo, Serviços, Total geral) — impressão do navegador → "Salvar como PDF".
-- **Oficina:** só carros com orçamento aprovado — "Em oficina · aguardando terminar" (com dias na oficina) → "Concluídos · aguardando pagamento" → "Pagos recentemente". O pagamento é marcado aqui.
+### Orçamentos e Oficina (refeito em 01/12/2026, a partir da planilha "GERENCIAMENTO FINANCEIRO")
+Situações: **Aberto → Enviado → Pendente (aprovado) → Em serviço → Finalizado → Pago**, ou **Cancelado** (motivo obrigatório).
+Na tela do orçamento todas as opções ficam disponíveis (pode pular ou voltar); ao pular, as etapas anteriores ganham a mesma data.
+- **Clientes:** Stellantis, Stellantis Ticket, Usecar, Via Brasil, Desmob, Particular. Todos seguem o fluxo
+  orçamento → enviado → aprovado → serviço, **menos Stellantis Ticket**: o orçamento é feito só para enviar, a aprovação é no
+  portal Ticket, e ele **sempre** entra no relatório da oficina.
+- **Campos (colunas da planilha):** Nº (sequência única para todos), cliente, Pedido/Nota fiscal (nº da nota do site do governo),
+  Após dia 25 (empresas que não recebem nota depois do dia 25 → lança no mês seguinte), OS, Entrada (data do orçamento),
+  placa **digitada** (pode estar fora do pátio; se estiver no pátio, fica ligado à passagem e aparece na ficha), modelo
+  (opcional, a implementar melhor depois), peça/descrição (linhas), valor. **Nota fiscal (11%) e valor líquido** calculados;
+  a alíquota fica em Configurações → Geral.
+- Nota fiscal, OS e "após dia 25" podem ser preenchidos a qualquer momento; o resto é editável até ser pago ou cancelado.
+- **PDF no modelo da planilha** (faixa preta com logo e endereço, Cliente, Nº/OS, Data, Veículo, Serviços, Total geral).
+- **Oficina:** Pendentes (aguardando começar) → Em serviço → Finalizados · aguardando pagamento → Pagos recentemente.
+- **Relatório da oficina (Relatórios → mês):** mesmas colunas da planilha, total por cliente, bruto/11%/líquido e Excel com
+  linha de TOTAL. Entra no mês da Entrada (ou no seguinte, se "após dia 25"); Ticket sempre, os demais a partir de Pendente.
+- **Lavagens de R$ 50 da Stellantis** são as mesmas da medição dos 0 KM (cobradas no Financeiro): **não** viram orçamento.
+- **Próxima etapa:** despesas (fixas e gastos gerais, com quem pagou) e fechamento da oficina (bruto − 11% − despesas → 70% Rogério / 30% Agnaldo e acerto).
 - Saída do pátio com serviço ainda em oficina: **aviso, sem bloquear**.
 - Cobrança **no mesmo dia** (não entra no fechamento mensal de diárias).
 - No formulário: Tab segue Qtd → Descrição → Valor; Enter no valor abre nova linha.

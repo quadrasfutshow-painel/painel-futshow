@@ -64,7 +64,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
     .maybeSingle();
   if (!veiculo) notFound();
 
-  const [{ data: dadosEstadias }, { data: perfis }] = await Promise.all([
+  const [{ data: dadosEstadias }, { data: perfis }, { data: dadosForaDoPatio }] = await Promise.all([
     supabase
       .from("estadias")
       .select(
@@ -73,7 +73,15 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
       .eq("veiculo_id", veiculo.id)
       .order("entrada_em", { ascending: false }),
     supabase.from("perfis").select("id, nome"),
+    // Orçamentos feitos com o carro fora do pátio (ex.: Usecar, particular).
+    supabase
+      .from("orcamentos")
+      .select("id, data, situacao, modelo, orcamento_itens(quantidade, valor_unitario)")
+      .eq("placa", veiculo.placa)
+      .is("estadia_id", null)
+      .order("data", { ascending: false }),
   ]);
+  const foraDoPatio = (dadosForaDoPatio ?? []) as unknown as Estadia["orcamentos"];
   const estadias = (dadosEstadias ?? []) as unknown as Estadia[];
   const nomes = new Map((perfis ?? []).map((p) => [p.id as string, (p.nome as string) ?? "usuário"]));
   const quem = (id: string | null) => (id ? (nomes.get(id) ?? "usuário") : "—");
@@ -238,13 +246,34 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
                   entradaDia={dataSP(new Date(e.entrada_em))}
                   diariaAtual={diarias.length ? Number(diarias[diarias.length - 1].valor) : null}
                   podeAlterarDiaria={acesso.verValores}
-                  servicoPendente={e.orcamentos.some((o) => o.situacao === "aprovado")}
+                  servicoPendente={e.orcamentos.some((o) => o.situacao === "aprovado" || o.situacao === "em_servico")}
                 />
               )}
             </li>
           );
         })}
       </ol>
+
+      {foraDoPatio.length > 0 && (
+        <section className="rounded-2xl border border-borda bg-painel p-4">
+          <p className="mb-1 text-xs text-suave">Orçamentos com o carro fora do pátio</p>
+          <ul className="space-y-1 text-sm">
+            {foraDoPatio.map((o) => (
+              <li key={o.id}>
+                <Link href={`/orcamentos/${o.id}`} className="flex flex-wrap items-center gap-2 hover:text-marca">
+                  <span className="text-suave">{formatarDia(o.data)}</span>
+                  <span className={`font-semibold ${acesso.verValores ? "" : "hidden"}`}>
+                    {formatarDinheiro(o.orcamento_itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor_unitario), 0))}
+                  </span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${COR_SITUACAO_ORCAMENTO[o.situacao]}`}>
+                    {NOME_SITUACAO_ORCAMENTO[o.situacao]}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

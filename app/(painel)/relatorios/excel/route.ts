@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   ws.columns = rel.colunas.map((c) => ({ width: c.largura }));
   const n = rel.colunas.length;
 
-  ws.addRow([`GUINAS PARK · ${rel.titulo.toUpperCase()} · ${rel.filtro.toUpperCase()} · STELLANTIS`]).font = { bold: true, size: 14 };
+  ws.addRow([`GUINAS PARK · ${rel.titulo.toUpperCase()} · ${rel.filtro.toUpperCase()}${filtro.tipo === "oficina" ? "" : " · STELLANTIS"}`]).font = { bold: true, size: 14 };
   ws.mergeCells(1, 1, 1, n);
   ws.addRow([rel.resumo.map((r) => `${r.rotulo}: ${r.valor}${r.dinheiro ? ` (${r.dinheiro})` : ""}`).join("  ·  ")]).font = {
     italic: true,
@@ -47,7 +47,25 @@ export async function GET(request: Request) {
     });
   }
 
-  const nome = filtro.tipo === "patio" ? `${filtro.tipo}-${filtro.data}` : `${filtro.tipo}-${filtro.de}-a-${filtro.ate}`;
+  // Relatório da oficina: linha de totais das colunas de dinheiro (fórmula SOMA, como na planilha).
+  if (filtro.tipo === "oficina" && rel.linhas.length > 0) {
+    const primeira = 5;
+    const ultima = 4 + rel.linhas.length;
+    const total = ws.addRow(
+      rel.colunas.map((c, i) => {
+        if (i === 0) return "TOTAL";
+        if (c.tipo !== "dinheiro") return null;
+        const col = ws.getColumn(i + 1).letter;
+        return { formula: `SUM(${col}${primeira}:${col}${ultima})` };
+      }),
+    );
+    total.font = { bold: true };
+    rel.colunas.forEach((c, i) => {
+      if (c.tipo === "dinheiro") total.getCell(i + 1).numFmt = `"R$" #,##0.00`;
+    });
+  }
+
+  const nome = filtro.tipo === "patio" ? `${filtro.tipo}-${filtro.data}` : filtro.tipo === "oficina" ? `oficina-${filtro.mes}` : `${filtro.tipo}-${filtro.de}-a-${filtro.ate}`;
   const buffer = await wb.xlsx.writeBuffer();
   return new Response(buffer, {
     headers: {

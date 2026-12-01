@@ -27,24 +27,61 @@ export type EstadiaComVeiculo = {
   estadia_fotos: { caminho: string }[];
 };
 
-// aberto → aprovado (em oficina, aguardando terminar) → concluido → pago; aberto/aprovado → cancelado
-export type SituacaoOrcamento = "aberto" | "aprovado" | "concluido" | "pago" | "cancelado";
+// Aberto → Enviado → Pendente (aprovado) → Em serviço → Finalizado → Pago; ou Cancelado.
+// (No banco: aprovado = "Pendente" e concluido = "Finalizado", como na planilha.)
+export type SituacaoOrcamento = "aberto" | "enviado" | "aprovado" | "em_servico" | "concluido" | "pago" | "cancelado";
+
+export const SITUACOES_ORCAMENTO: SituacaoOrcamento[] = ["aberto", "enviado", "aprovado", "em_servico", "concluido", "pago", "cancelado"];
 
 export const NOME_SITUACAO_ORCAMENTO: Record<SituacaoOrcamento, string> = {
   aberto: "Aberto",
-  aprovado: "Em oficina",
-  concluido: "Concluído · aguardando pagamento",
+  enviado: "Enviado",
+  aprovado: "Pendente",
+  em_servico: "Em serviço",
+  concluido: "Finalizado",
   pago: "Pago",
   cancelado: "Cancelado",
 };
 
+export const DICA_SITUACAO_ORCAMENTO: Record<SituacaoOrcamento, string> = {
+  aberto: "criado, ainda não enviado",
+  enviado: "aguardando aprovação do cliente",
+  aprovado: "aprovado, aguardando começar",
+  em_servico: "na oficina",
+  concluido: "serviço terminado",
+  pago: "pagamento recebido",
+  cancelado: "não vai ser feito",
+};
+
 export const COR_SITUACAO_ORCAMENTO: Record<SituacaoOrcamento, string> = {
   aberto: "bg-yellow-500/15 text-yellow-400",
-  aprovado: "bg-sky-500/15 text-sky-400",
+  enviado: "bg-orange-500/15 text-orange-400",
+  aprovado: "bg-violet-500/15 text-violet-400",
+  em_servico: "bg-sky-500/15 text-sky-400",
   concluido: "bg-marca/15 text-marca",
   pago: "bg-green-500/15 text-green-400",
   cancelado: "bg-perigo/15 text-perigo",
 };
+
+export type ClienteOrcamento = "STELLANTIS" | "STELLANTIS_TICKET" | "USECAR" | "VIA_BRASIL" | "DESMOB" | "PARTICULAR";
+
+export const CLIENTES_ORCAMENTO: ClienteOrcamento[] = ["STELLANTIS", "STELLANTIS_TICKET", "USECAR", "VIA_BRASIL", "DESMOB", "PARTICULAR"];
+
+export const NOME_CLIENTE: Record<ClienteOrcamento, string> = {
+  STELLANTIS: "Stellantis",
+  STELLANTIS_TICKET: "Stellantis Ticket",
+  USECAR: "Usecar",
+  VIA_BRASIL: "Via Brasil",
+  DESMOB: "Desmob",
+  PARTICULAR: "Particular",
+};
+
+/** Entra no relatório da oficina: Ticket sempre (a aprovação é no portal); os demais depois de aprovados. */
+export function contaNaOficina(cliente: ClienteOrcamento, situacao: SituacaoOrcamento): boolean {
+  if (situacao === "cancelado") return false;
+  if (cliente === "STELLANTIS_TICKET") return true;
+  return !["aberto", "enviado"].includes(situacao);
+}
 
 export type ItemOrcamento = { quantidade: number; descricao: string; valor_unitario: number };
 

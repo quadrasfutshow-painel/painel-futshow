@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { carregarOrcamento } from "@/lib/orcamento";
 import { formatarDia, formatarDinheiro } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
+import { NOME_CLIENTE } from "@/lib/tipos";
 import { BotaoImprimir } from "./botao-imprimir";
 
 export const metadata = { title: "Orçamento | Guinas Park" };
@@ -48,7 +49,14 @@ export default async function ImprimirOrcamento({ params }: PageProps<"/impressa
             <tr>
               <td className={`${celula} w-32 font-bold`}>CLIENTE</td>
               <td colSpan={2} className={`${celula} text-center font-bold`}>
-                {o.empresa.toUpperCase()}
+                {o.cliente === "STELLANTIS_TICKET" ? "STELLANTIS" : NOME_CLIENTE[o.cliente].toUpperCase()}
+              </td>
+            </tr>
+            <tr>
+              <td className={`${celula} font-bold`}>ORÇAMENTO</td>
+              <td colSpan={2} className={`${celula} text-center font-bold`}>
+                Nº {o.numero}
+                {o.os ? ` · OS ${o.os}` : ""}
               </td>
             </tr>
             <tr>

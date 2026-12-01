@@ -1,8 +1,9 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import type { VeiculoNoPatio } from "./form-orcamento";
 
-// Placas aprovadas que estão no pátio (as únicas que podem receber orçamento).
+export type VeiculoNoPatio = { estadiaId: string; placa: string };
+
+// Placas aprovadas que estão no pátio.
 export async function veiculosNoPatio(): Promise<VeiculoNoPatio[]> {
   const supabase = await criarClienteServidor();
   const { data } = await supabase

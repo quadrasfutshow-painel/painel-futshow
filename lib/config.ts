@@ -22,6 +22,8 @@ export const CONFIG_PADRAO = {
   km0Combustivel: 35,
   km0Abastecimento: 9.75,
   km0Movimentacao: 11.25,
+  // Oficina
+  oficinaAliquota: 11, // % de imposto da nota fiscal descontado no relatório da oficina
 };
 export type Config = typeof CONFIG_PADRAO;
 export type CampoConfig = keyof Config;
@@ -42,6 +44,7 @@ export const CHAVES: Record<CampoConfig, string> = {
   km0Combustivel: "zerokm_combustivel",
   km0Abastecimento: "zerokm_abastecimento",
   km0Movimentacao: "zerokm_movimentacao",
+  oficinaAliquota: "oficina_aliquota_nf",
 };
 
 // "dinheiro" aceita centavos; os demais são números inteiros.
@@ -60,6 +63,7 @@ export const LIMITES: Record<CampoConfig, { min: number; max: number; dinheiro?:
   km0Combustivel: { min: 0, max: 10000, dinheiro: true },
   km0Abastecimento: { min: 0, max: 10000, dinheiro: true },
   km0Movimentacao: { min: 0, max: 10000, dinheiro: true },
+  oficinaAliquota: { min: 0, max: 100, dinheiro: true },
 };
 
 export function valorValido(campo: CampoConfig, v: unknown): v is number {

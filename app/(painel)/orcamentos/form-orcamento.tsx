@@ -6,17 +6,20 @@ import { Plus, Trash2 } from "lucide-react";
 import { dataSP, formatarDinheiro } from "@/lib/datas";
 
 import { lerValor, valorParaCampo } from "@/lib/valores";
+import { formatarPlaca, normalizarPlaca, placaValida } from "@/lib/placa";
+import { CLIENTES_ORCAMENTO, NOME_CLIENTE, type ClienteOrcamento } from "@/lib/tipos";
 import { salvarOrcamento } from "./actions";
-import { CampoPlaca } from "../campo-placa";
-
-export type VeiculoNoPatio = { estadiaId: string; placa: string };
 
 // Cada linha = um serviço com o seu valor (como na planilha: "UNIDADES" é só o número do item).
 type Linha = { chave: string; descricao: string; valor: string };
 
 export type OrcamentoInicial = {
   id: string;
-  estadiaId: string;
+  cliente: ClienteOrcamento;
+  placa: string;
+  os: string;
+  notaFiscal: string;
+  aposDia25: boolean;
   modelo: string;
   data: string;
   observacoes: string;
@@ -26,17 +29,21 @@ export type OrcamentoInicial = {
 const novaLinha = (): Linha => ({ chave: crypto.randomUUID(), descricao: "", valor: "" });
 
 export function FormOrcamento({
-  veiculos,
+  placasNoPatio,
   inicial,
-  estadiaInicial,
+  placaInicial,
 }: {
-  veiculos: VeiculoNoPatio[];
+  placasNoPatio: string[]; // só para avisar se o carro está ou não no pátio
   inicial?: OrcamentoInicial; // edição
-  estadiaInicial?: string; // novo, com a placa já escolhida
+  placaInicial?: string; // novo, vindo da ficha do veículo
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
-  const [estadiaId, setEstadiaId] = useState(inicial?.estadiaId ?? estadiaInicial ?? "");
+  const [cliente, setCliente] = useState<ClienteOrcamento | "">(inicial?.cliente ?? "");
+  const [placa, setPlaca] = useState(formatarPlaca(inicial?.placa ?? placaInicial ?? ""));
+  const [os, setOs] = useState(inicial?.os ?? "");
+  const [notaFiscal, setNotaFiscal] = useState(inicial?.notaFiscal ?? "");
+  const [aposDia25, setAposDia25] = useState(inicial?.aposDia25 ?? false);
   const [modelo, setModelo] = useState(inicial?.modelo ?? "");
   const [data, setData] = useState(inicial?.data ?? dataSP());
   const [observacoes, setObservacoes] = useState(inicial?.observacoes ?? "");
@@ -71,7 +78,8 @@ export function FormOrcamento({
   function salvar(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
-    if (!estadiaId) return setErro("Escolha o veículo.");
+    if (!cliente) return setErro("Escolha o cliente.");
+    if (!placaValida(placa)) return setErro("Digite a placa (ex.: ABC1D23).");
 
     const preenchidas = linhas.filter((l) => l.descricao.trim() || l.valor.trim());
     if (preenchidas.length === 0) return setErro("Adicione pelo menos um serviço.");
@@ -85,7 +93,18 @@ export function FormOrcamento({
     }
 
     iniciar(async () => {
-      const r = await salvarOrcamento({ id: inicial?.id, estadiaId, modelo, data, observacoes, itens });
+      const r = await salvarOrcamento({
+        id: inicial?.id,
+        cliente,
+        placa,
+        modelo,
+        data,
+        os,
+        notaFiscal,
+        aposDia25,
+        observacoes,
+        itens,
+      });
       if (!r.ok) return setErro(r.erro);
       router.push(`/orcamentos/${r.dados.id}`);
       router.refresh();
@@ -96,22 +115,60 @@ export function FormOrcamento({
 
   return (
     <form onSubmit={salvar} className="space-y-5">
-      <div className="grid gap-4 rounded-2xl border border-borda bg-painel p-4 sm:grid-cols-3 sm:p-5">
+      <div className="grid gap-4 rounded-2xl border border-borda bg-painel p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
         <div>
-          <label htmlFor="veiculo" className="mb-1 block text-sm text-suave">
-            Veículo (no pátio) *
+          <label htmlFor="cliente" className="mb-1 block text-sm text-suave">
+            Cliente *
           </label>
-          <CampoPlaca
-            id="veiculo"
-            veiculos={veiculos}
-            valor={estadiaId}
-            aoEscolher={setEstadiaId}
-            desativado={Boolean(inicial)}
-            className={`${campo} font-bold tracking-wider disabled:opacity-70`}
-          />
-          {veiculos.length === 0 && !inicial && (
-            <p className="mt-1 text-xs text-perigo">Nenhum veículo aprovado no pátio.</p>
+          <select
+            id="cliente"
+            value={cliente}
+            onChange={(e) => setCliente(e.target.value as ClienteOrcamento)}
+            className={campo}
+          >
+            <option value="">Escolha...</option>
+            {CLIENTES_ORCAMENTO.map((c) => (
+              <option key={c} value={c}>
+                {NOME_CLIENTE[c]}
+              </option>
+            ))}
+          </select>
+          {cliente === "STELLANTIS_TICKET" && (
+            <p className="mt-1 text-xs text-suave">Aprovação pelo portal Ticket. Sempre entra no relatório da oficina.</p>
           )}
+        </div>
+        <div>
+          <label htmlFor="placa" className="mb-1 block text-sm text-suave">
+            Placa *
+          </label>
+          <input
+            id="placa"
+            value={placa}
+            onChange={(e) => setPlaca(e.target.value.toUpperCase())}
+            placeholder="Digite a placa"
+            autoComplete="off"
+            maxLength={8}
+            className={`${campo} font-bold uppercase tracking-wider`}
+          />
+          {placaValida(placa) &&
+            (placasNoPatio.includes(normalizarPlaca(placa)) ? (
+              <p className="mt-1 text-xs text-green-400">Carro no pátio.</p>
+            ) : (
+              <p className="mt-1 text-xs text-suave">Carro fora do pátio.</p>
+            ))}
+        </div>
+        <div>
+          <label htmlFor="data" className="mb-1 block text-sm text-suave">
+            Entrada (data do orçamento) *
+          </label>
+          <input
+            id="data"
+            type="date"
+            value={data}
+            max={dataSP()}
+            onChange={(e) => setData(e.target.value)}
+            className={campo}
+          />
         </div>
         <div>
           <label htmlFor="modelo" className="mb-1 block text-sm text-suave">
@@ -126,18 +183,38 @@ export function FormOrcamento({
           />
         </div>
         <div>
-          <label htmlFor="data" className="mb-1 block text-sm text-suave">
-            Data *
+          <label htmlFor="os" className="mb-1 block text-sm text-suave">
+            OS (ordem de serviço)
           </label>
           <input
-            id="data"
-            type="date"
-            value={data}
-            max={dataSP()}
-            onChange={(e) => setData(e.target.value)}
-            className={campo}
+            id="os"
+            value={os}
+            onChange={(e) => setOs(e.target.value)}
+            placeholder="Ex.: 62078385"
+            className={`${campo} uppercase`}
           />
         </div>
+        <div>
+          <label htmlFor="nf" className="mb-1 block text-sm text-suave">
+            Pedido / Nota fiscal
+          </label>
+          <input
+            id="nf"
+            value={notaFiscal}
+            onChange={(e) => setNotaFiscal(e.target.value)}
+            placeholder="Ex.: NF 5731"
+            className={`${campo} uppercase`}
+          />
+        </div>
+        <label className="flex items-center gap-2 self-end pb-2.5 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            checked={aposDia25}
+            onChange={(e) => setAposDia25(e.target.checked)}
+            className="h-4 w-4 accent-marca"
+          />
+          Nota após dia 25 (lança no mês seguinte)
+        </label>
       </div>
 
       <div className="rounded-2xl border border-borda bg-painel p-4 sm:p-5">

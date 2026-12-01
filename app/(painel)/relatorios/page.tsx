@@ -7,7 +7,9 @@ import { formatarPlaca } from "@/lib/placa";
 import { TIPOS, gerarRelatorio, lerFiltro, semValores, type Celula, type Coluna, type Filtro } from "@/lib/relatorios";
 
 const filtroParaURL = (f: Filtro) =>
-  new URLSearchParams(f.tipo === "patio" ? { r: f.tipo, data: f.data } : { r: f.tipo, de: f.de, ate: f.ate }).toString();
+  new URLSearchParams(
+    f.tipo === "patio" ? { r: f.tipo, data: f.data } : f.tipo === "oficina" ? { r: f.tipo, mes: f.mes } : { r: f.tipo, de: f.de, ate: f.ate },
+  ).toString();
 
 export default async function Relatorios({ searchParams }: PageProps<"/relatorios">) {
   const acesso = await exigirTela("relatorios");
@@ -36,6 +38,8 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
         <input type="hidden" name="r" value={filtro.tipo} />
         {filtro.tipo === "patio" ? (
           <Campo rotulo="Data" nome="data" valor={filtro.data} />
+        ) : filtro.tipo === "oficina" ? (
+          <Campo rotulo="Mês" nome="mes" valor={filtro.mes} tipo="month" />
         ) : (
           <>
             <Campo rotulo="De" nome="de" valor={filtro.de} />
@@ -121,12 +125,12 @@ function Valor({ coluna, valor }: { coluna: Coluna; valor: Celula }) {
   return <>{valor}</>;
 }
 
-function Campo({ rotulo, nome, valor }: { rotulo: string; nome: string; valor: string }) {
+function Campo({ rotulo, nome, valor, tipo = "date" }: { rotulo: string; nome: string; valor: string; tipo?: "date" | "month" }) {
   return (
     <label className="text-sm">
       <span className="mb-1 block text-xs text-suave">{rotulo}</span>
       <input
-        type="date"
+        type={tipo}
         name={nome}
         defaultValue={valor}
         className="rounded-xl border border-borda bg-painel-2 px-3 py-2 [color-scheme:dark]"

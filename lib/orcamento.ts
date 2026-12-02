@@ -1,6 +1,7 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { centavos } from "@/lib/valores";
+import { lerPessoa, type Pessoa } from "@/lib/fiscal";
 import type { ClienteOrcamento, ItemOrcamento, SituacaoOrcamento } from "@/lib/tipos";
 
 export type OrcamentoCompleto = {
@@ -15,6 +16,9 @@ export type OrcamentoCompleto = {
   notaFiscal: string | null;
   aposDia25: boolean;
   os: string | null;
+  codigoServico: string | null;
+  tomador: Pessoa | null;
+  destinatario: Pessoa | null;
   observacoes: string | null;
   itens: ItemOrcamento[];
   total: number;
@@ -41,7 +45,7 @@ export async function carregarOrcamento(id: string): Promise<OrcamentoCompleto |
     supabase
       .from("orcamentos")
       .select(
-        "id, numero, cliente, estadia_id, placa, modelo, data, situacao, nota_fiscal, apos_dia_25, os, observacoes, criado_em, criado_por, enviado_em, enviado_por, aprovado_em, aprovado_por, em_servico_em, em_servico_por, concluido_em, concluido_por, pago_em, pago_por, orcamento_itens(ordem, quantidade, descricao, valor_unitario)",
+        "id, numero, cliente, estadia_id, placa, modelo, data, situacao, nota_fiscal, apos_dia_25, os, codigo_servico, tomador, destinatario, observacoes, criado_em, criado_por, enviado_em, enviado_por, aprovado_em, aprovado_por, em_servico_em, em_servico_por, concluido_em, concluido_por, pago_em, pago_por, orcamento_itens(ordem, quantidade, descricao, valor_unitario)",
       )
       .eq("id", id)
       .maybeSingle(),
@@ -72,6 +76,9 @@ export async function carregarOrcamento(id: string): Promise<OrcamentoCompleto |
     notaFiscal: o.nota_fiscal as string | null,
     aposDia25: Boolean(o.apos_dia_25),
     os: o.os as string | null,
+    codigoServico: (o.codigo_servico as string | null) ?? null,
+    tomador: lerPessoa(o.tomador),
+    destinatario: lerPessoa(o.destinatario),
     observacoes: o.observacoes as string | null,
     itens,
     total: centavos(itens.reduce((s, i) => s + i.quantidade * i.valor_unitario, 0)),

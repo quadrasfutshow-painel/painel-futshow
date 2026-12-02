@@ -1,18 +1,20 @@
 import Link from "next/link";
-import { History, SlidersHorizontal } from "lucide-react";
+import { FileText, History, SlidersHorizontal } from "lucide-react";
 import { exigirTela } from "@/lib/acesso";
 import { lerConfig } from "@/lib/config";
 import { lerHistorico } from "@/lib/historico";
 import { dataSP, formatarDataHora } from "@/lib/datas";
 import { formatarPlaca, normalizarPlaca } from "@/lib/placa";
 import { FormRegras } from "./form-regras";
+import { CodigosServico, FormFiscal } from "./form-fiscal";
+import { lerFiscal, listarCodigos } from "@/lib/fiscal-servidor";
 
 const diaValido = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const somarDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
   const acesso = await exigirTela("configuracoes");
-  const config = await lerConfig();
+  const [config, fiscal, codigos] = await Promise.all([lerConfig(), lerFiscal(), listarCodigos()]);
 
   const p = await searchParams;
   const hoje = dataSP();
@@ -29,6 +31,17 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
           <SlidersHorizontal size={18} className="text-marca" /> Regras
         </h2>
         <FormRegras atual={config} />
+      </section>
+
+      <section className="space-y-5 rounded-2xl border border-borda bg-painel p-5">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <FileText size={18} className="text-marca" /> Nota fiscal de serviço (Nota Paulistana)
+        </h2>
+        <FormFiscal atual={fiscal} />
+        <div>
+          <h3 className="mb-2 text-sm font-semibold">Códigos de serviço</h3>
+          <CodigosServico codigos={codigos} />
+        </div>
       </section>
 
       {historico && (

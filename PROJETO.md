@@ -268,6 +268,21 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   **Conferir com a contabilidade:** NCM do óleo do motor (84133030 é bomba; óleo lubrificante costuma ser 2710.19.32),
   NCM do filtro de cabine (84213100 é filtro de ar de motor) e se a venda de combustível precisa de tratamento próprio.
   O usuário ainda vai enviar o orçamento que gerou cada nota.
+- **Anotações do usuário (02/12/2026) — programação da NF de serviço:**
+  - Emissão com **certificado digital A1** (e-mail GuinasPark).
+  - Serviços **Ticket Log** são faturados pela **Futshow**, em **Nota Fiscal Paulistana** (NFS-e de São Paulo), **versão 2** do layout.
+  - **Tomador:** CNPJ e **endereço nacional da Ticket Log**. **Destinatário:** CNPJ e razão social da **Stellantis Locadora**.
+  - **Código do serviço:** de acordo com o serviço feito.
+  - **Discriminação:** "OS", "placa" e a descrição do serviço.
+  - **IBS e CBS** informados (reforma tributária).
+  - **Código de classificação tributária:** 000001 · **Indicador de operação:** 030104 (anotado "30104") · **NBS:** 106043000.
+
+- **Etapa 1 da nota (feita em 02/12/2026):** Configurações → Nota fiscal (prestador, CCM, ISS/IBS/CBS, NBS, classificação,
+  indicador de operação, texto final da discriminação) e lista de **códigos de serviço** (o usuário cadastra; 07471 já vem).
+  No orçamento, botão **"Nota fiscal (dados e prévia)"**: código do serviço, **tomador** e **destinatário** (este é pedido
+  quando o cliente é Stellantis Ticket; o painel sugere os últimos dados usados para o mesmo cliente; CEP busca o endereço).
+  **Prévia** com o que falta, impostos calculados (ISS sobre o valor; IBS/CBS sobre o valor sem o ISS) e botões de copiar.
+  Próximas etapas: teste no ambiente de homologação da Prefeitura com o certificado A1 (guardado só no servidor) e emissão automática.
 
 ## 11. Pendências
 

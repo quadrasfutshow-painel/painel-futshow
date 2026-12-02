@@ -1,7 +1,7 @@
 import { exigirTela } from "@/lib/acesso";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil, Printer } from "lucide-react";
+import { ArrowLeft, FileText, Pencil, Printer } from "lucide-react";
 import { carregarOrcamento } from "@/lib/orcamento";
 import { lerConfig } from "@/lib/config";
 import { formatarDataHora, formatarDia, formatarDinheiro } from "@/lib/datas";
@@ -130,6 +130,12 @@ export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[i
         >
           <Printer size={16} /> Imprimir / PDF
         </a>
+        <Link
+          href={`/orcamentos/${o.id}/nota`}
+          className="inline-flex items-center gap-2 rounded-lg border border-borda px-4 py-2.5 text-sm hover:border-marca"
+        >
+          <FileText size={16} /> Nota fiscal (dados e prévia)
+        </Link>
         {editavel && (
           <Link
             href={`/orcamentos/${o.id}/editar`}

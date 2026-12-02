@@ -271,7 +271,10 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - **Anotações do usuário (02/12/2026) — programação da NF de serviço:**
   - Emissão com **certificado digital A1** (e-mail GuinasPark).
   - Serviços **Ticket Log** são faturados pela **Futshow**, em **Nota Fiscal Paulistana** (NFS-e de São Paulo), **versão 2** do layout.
-  - **Tomador:** CNPJ e **endereço nacional da Ticket Log**. **Destinatário:** CNPJ e razão social da **Stellantis Locadora**.
+  - ~~Tomador Ticket Log~~ — **corrigido pela NFS-e 5853 (02/12/2026):** na nota do Ticket, **tomador = Stellantis Locadora**
+    (CNPJ 17.464.972/0002-10, Betim/MG, com e-mail) e **destinatário/adquirente = cópia do tomador**. Discriminação:
+    "Ordem de Serviço: X", 2 linhas em branco, "Placa:Y", 1 linha em branco, serviços sem valor. Código 07412 para lavagem.
+    CCM da Futshow: 5.817.371-4; razão social FUTSHOW QUADRAS SOCIETY EIRELI. Impostos da nota batem com o cálculo do painel.
   - **Código do serviço:** de acordo com o serviço feito.
   - **Discriminação:** "OS", "placa" e a descrição do serviço.
   - **IBS e CBS** informados (reforma tributária).

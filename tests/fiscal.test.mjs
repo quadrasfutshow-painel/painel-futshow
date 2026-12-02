@@ -50,3 +50,16 @@ test("Faltas do tomador", () => {
   assert.deepEqual(faltasPessoa(ok, "Tomador"), []);
   assert.deepEqual(faltasPessoa({ ...ok, uf: "", numero: "" }, "Tomador"), ["Tomador: número", "Tomador: UF"]);
 });
+
+test("Discriminação no formato da nota Ticket (NFS-e 5853)", () => {
+  const texto = montarDiscriminacao(
+    { os: "22011287", placa: "TXQ3B68", itens: [{ descricao: "LAVAGEM GERAL", quantidade: 1, valor_unitario: 70 }] },
+    FISCAL_PADRAO,
+    "ticket",
+  );
+  assert.equal(texto, "Ordem de Serviço: 22011287\n\n\nPlaca:TXQ3B68\n\nLAVAGEM GERAL");
+});
+
+test("Impostos da NFS-e 5853 (R$ 70,00)", () => {
+  assert.deepEqual(calcularImpostos(70, FISCAL_PADRAO), { valorServicos: 70, iss: 3.5, baseIbsCbs: 66.5, ibs: 0.07, cbs: 0.6 });
+});

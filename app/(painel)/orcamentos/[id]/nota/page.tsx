@@ -43,15 +43,16 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
   const sugestaoTomador = lerPessoa(anteriores?.[0]?.tomador);
   const sugestaoDestinatario = lerPessoa(anteriores?.find((a) => a.destinatario)?.destinatario);
 
-  const pedirDestinatario = o.cliente === "STELLANTIS_TICKET";
+  // Stellantis Ticket: discriminação no formato da NFS-e 5853 (sem valores por linha).
+  const formato = o.cliente === "STELLANTIS_TICKET" ? "ticket" : "detalhado";
   const codigo = codigos.find((c) => c.codigo === o.codigoServico);
   const impostos = calcularImpostos(o.total, fiscal);
-  const discriminacao = montarDiscriminacao(o, fiscal);
+  const discriminacao = montarDiscriminacao(o, fiscal, formato);
 
   const faltas = [
     ...(o.codigoServico ? [] : ["Código do serviço"]),
     ...faltasPessoa(o.tomador, "Tomador"),
-    ...(pedirDestinatario || o.destinatario ? faltasPessoa(o.destinatario, "Destinatário") : []),
+    ...(o.destinatario ? faltasPessoa(o.destinatario, "Destinatário") : []),
     ...(fiscal.prestadorInscricaoMunicipal ? [] : ["Inscrição municipal (CCM) do prestador — em Configurações"]),
     ...(o.total > 0 ? [] : ["Valor do orçamento é zero"]),
   ];
@@ -83,7 +84,6 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
           destinatario={o.destinatario}
           sugestaoTomador={sugestaoTomador}
           sugestaoDestinatario={sugestaoDestinatario}
-          pedirDestinatario={pedirDestinatario}
         />
       </section>
 
@@ -117,7 +117,10 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
             <Linha rotulo="Inscrição municipal" valor={fiscal.prestadorInscricaoMunicipal || "—"} />
           </BlocoPrevia>
           <PessoaPrevia titulo="Tomador" p={o.tomador} />
-          {(pedirDestinatario || o.destinatario) && <PessoaPrevia titulo="Destinatário" p={o.destinatario} />}
+          <PessoaPrevia
+            titulo={o.destinatario ? "Destinatário" : "Destinatário (igual ao tomador)"}
+            p={o.destinatario ?? o.tomador}
+          />
         </div>
 
         <BlocoPrevia titulo="Serviço e tributos">

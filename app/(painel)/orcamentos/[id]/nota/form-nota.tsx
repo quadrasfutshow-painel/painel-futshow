@@ -16,7 +16,6 @@ type Props = {
   destinatario: Pessoa | null;
   sugestaoTomador: Pessoa | null; // últimos dados usados para o mesmo cliente
   sugestaoDestinatario: Pessoa | null;
-  pedirDestinatario: boolean; // Stellantis Ticket: tomador Ticket Log, destinatário Stellantis
 };
 
 const paraTela = (p: Pessoa | null): Pessoa =>
@@ -27,7 +26,7 @@ export function FormNota(props: Props) {
   const [enviando, iniciar] = useTransition();
   const [codigo, setCodigo] = useState(props.codigoInicial);
   const [tomador, setTomador] = useState<Pessoa>(paraTela(props.tomador));
-  const [comDestinatario, setComDestinatario] = useState(props.pedirDestinatario || Boolean(props.destinatario));
+  const [comDestinatario, setComDestinatario] = useState(Boolean(props.destinatario));
   const [destinatario, setDestinatario] = useState<Pessoa>(paraTela(props.destinatario));
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
@@ -67,20 +66,18 @@ export function FormNota(props: Props) {
         sugestao={props.sugestaoTomador}
       />
 
-      {!props.pedirDestinatario && (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={comDestinatario}
-            onChange={(e) => setComDestinatario(e.target.checked)}
-            className="h-4 w-4 accent-marca"
-          />
-          Informar destinatário diferente do tomador
-        </label>
-      )}
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={comDestinatario}
+          onChange={(e) => setComDestinatario(e.target.checked)}
+          className="h-4 w-4 accent-marca"
+        />
+        Destinatário diferente do tomador (sem marcar, a nota repete os dados do tomador)
+      </label>
       {comDestinatario && (
         <BlocoPessoa
-          titulo={props.pedirDestinatario ? "Destinatário (Stellantis Locadora)" : "Destinatário"}
+          titulo="Destinatário"
           valor={destinatario}
           mudar={setDestinatario}
           sugestao={props.sugestaoDestinatario}

@@ -44,7 +44,7 @@ export type ConfigFiscal = {
 
 export const FISCAL_PADRAO: ConfigFiscal = {
   prestadorDocumento: "28771680000166",
-  prestadorRazao: "FUTSHOW QUADRAS SOCIETY",
+  prestadorRazao: "FUTSHOW QUADRAS SOCIETY EIRELI",
   prestadorInscricaoMunicipal: "",
   issAliquota: 5,
   ibsAliquota: 0.1,
@@ -166,15 +166,30 @@ export function calcularImpostos(valorServicos: number, c: ConfigFiscal): Impost
 
 const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
-/** Texto da discriminação: OS, placa, um serviço/peça por linha e o texto final da configuração. */
+export type FormatoDiscriminacao = "ticket" | "detalhado";
+
+/**
+ * Texto da discriminação.
+ * - "ticket" (como a NFS-e 5853 de 02/12/2026): "Ordem de Serviço: X", duas linhas em branco, "Placa:Y",
+ *   uma linha em branco e um serviço por linha, sem valores (o total vai no campo próprio da nota).
+ * - "detalhado": OS, veículo e cada serviço/peça com o valor.
+ * O texto final da configuração vai no fim, nos dois formatos.
+ */
 export function montarDiscriminacao(
   o: { os: string | null; placa: string; itens: { descricao: string; quantidade: number; valor_unitario: number }[] },
   c: ConfigFiscal,
+  formato: FormatoDiscriminacao = "detalhado",
 ): string {
   const linhas: string[] = [];
-  if (o.os) linhas.push(`OS - ${o.os}`);
-  linhas.push(`VEÍCULO ${o.placa}`);
-  o.itens.forEach((i, n) => linhas.push(`${n + 1} - ${i.descricao} - ${reais(centavos(i.quantidade * i.valor_unitario))}`));
+  if (formato === "ticket") {
+    if (o.os) linhas.push(`Ordem de Serviço: ${o.os}`, "", "");
+    linhas.push(`Placa:${o.placa}`, "");
+    o.itens.forEach((i) => linhas.push(i.descricao));
+  } else {
+    if (o.os) linhas.push(`OS - ${o.os}`);
+    linhas.push(`VEÍCULO ${o.placa}`);
+    o.itens.forEach((i, n) => linhas.push(`${n + 1} - ${i.descricao} - ${reais(centavos(i.quantidade * i.valor_unitario))}`));
+  }
   if (c.textoFinal.trim()) linhas.push("", c.textoFinal.trim());
   return linhas.join("\n");
 }

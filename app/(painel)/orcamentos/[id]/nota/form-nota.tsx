@@ -114,7 +114,9 @@ function BlocoPessoa({
 }) {
   const [buscando, setBuscando] = useState(false);
   const [erroCep, setErroCep] = useState("");
-  const set = (k: keyof Pessoa, v: string) => mudar({ ...valor, [k]: v });
+  // Mudou o CEP, a cidade ou a UF à mão: o código do município deixa de valer.
+  const set = (k: keyof Pessoa, v: string) =>
+    mudar({ ...valor, ...(["cep", "cidade", "uf"].includes(k) ? { ibge: "" } : {}), [k]: v });
 
   // Busca o endereço pelo CEP (serviço público ViaCEP). Só envia o CEP.
   async function buscarCep() {
@@ -129,10 +131,12 @@ function BlocoPessoa({
       mudar({
         ...valor,
         cep: formatarCep(cep),
-        logradouro: (d.logradouro ?? "").toUpperCase(),
-        bairro: (d.bairro ?? "").toUpperCase(),
+        // CEP geral da cidade ou de empresa vem sem rua: mantém o que já estava digitado.
+        logradouro: (d.logradouro || valor.logradouro).toUpperCase(),
+        bairro: (d.bairro || valor.bairro).toUpperCase(),
         cidade: (d.localidade ?? "").toUpperCase(),
         uf: (d.uf ?? "").toUpperCase(),
+        ibge: d.ibge ?? "",
       });
     } catch {
       setErroCep("Não foi possível buscar o CEP. Preencha à mão.");

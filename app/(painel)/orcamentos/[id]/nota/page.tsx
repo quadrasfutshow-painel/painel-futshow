@@ -9,6 +9,7 @@ import {
   calcularImpostos,
   enderecoEmLinha,
   faltasPessoa,
+  formatoDoCliente,
   formatarDocumento,
   lerPessoa,
   montarDiscriminacao,
@@ -18,6 +19,11 @@ import { formatarDinheiro } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
 import { NOME_CLIENTE } from "@/lib/tipos";
 import { BotaoCopiar, FormNota } from "./form-nota";
+import { TesteEmissao } from "./teste-emissao";
+import { AvisoCertificado } from "../../../situacao-certificado";
+import { situacaoCertificado } from "@/lib/nfse-servidor";
+
+export const maxDuration = 60; // o teste na Prefeitura pode demorar
 
 const pct = (v: number) => `${String(v).replace(".", ",")}%`;
 const valorCopia = (v: number) => v.toFixed(2).replace(".", ",");
@@ -25,7 +31,6 @@ const valorCopia = (v: number) => v.toFixed(2).replace(".", ",");
 // Dados da nota fiscal de serviço do orçamento + prévia para conferir ou copiar no site da Prefeitura.
 export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos/[id]/nota">) {
   const acesso = await exigirTela("orcamentos");
-  void acesso;
   const { id } = await params;
   const [o, fiscal, codigos] = await Promise.all([carregarOrcamento(id), lerFiscal(), listarCodigos()]);
   if (!o) notFound();
@@ -43,11 +48,11 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
   const sugestaoTomador = lerPessoa(anteriores?.[0]?.tomador);
   const sugestaoDestinatario = lerPessoa(anteriores?.find((a) => a.destinatario)?.destinatario);
 
-  // Stellantis Ticket: discriminação no formato da NFS-e 5853 (sem valores por linha).
-  const formato = o.cliente === "STELLANTIS_TICKET" ? "ticket" : "detalhado";
+  // Só o administrador vê o certificado e o teste de emissão.
+  const certificado = acesso.admin ? situacaoCertificado() : null;
   const codigo = codigos.find((c) => c.codigo === o.codigoServico);
   const impostos = calcularImpostos(o.total, fiscal);
-  const discriminacao = montarDiscriminacao(o, fiscal, formato);
+  const discriminacao = montarDiscriminacao(o, fiscal, formatoDoCliente(o.cliente));
 
   const faltas = [
     ...(o.codigoServico ? [] : ["Código do serviço"]),
@@ -147,6 +152,18 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
           <pre className="whitespace-pre-wrap rounded-lg bg-fundo p-3 font-mono text-sm">{discriminacao}</pre>
         </div>
       </section>
+
+      {certificado && (
+        <section className="space-y-3 rounded-2xl border border-borda bg-painel p-4 sm:p-5">
+          <h2 className="font-semibold">Testar emissão na Prefeitura</h2>
+          <p className="text-sm text-suave">
+            A Prefeitura confere a nota inteira e diz se aceitaria. Nenhuma nota é gerada.
+          </p>
+          <AvisoCertificado c={certificado} />
+          <TesteEmissao id={o.id} liberado={certificado.estado === "ok" && certificado.dias >= 0 && faltas.length === 0} />
+          {faltas.length > 0 && <p className="text-xs text-suave">Preencha o que falta na prévia para liberar o teste.</p>}
+        </section>
+      )}
     </div>
   );
 }

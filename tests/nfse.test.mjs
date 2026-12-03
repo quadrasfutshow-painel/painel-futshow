@@ -1,0 +1,112 @@
+// Testes da emissão da NFS-e (lib/nfse.ts e lib/certificado.ts), com certificado fictício. Rodar: npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash, createVerify } from "node:crypto";
+import forge from "node-forge";
+import { FISCAL_PADRAO, PESSOA_VAZIA } from "../lib/fiscal.ts";
+import { abrirCertificado } from "../lib/certificado.ts";
+import { acharOperacao, cadeiaAssinatura, discriminacaoParaEnvio, lerRetorno, montarPedidoLote } from "../lib/nfse.ts";
+
+export function pfxFicticio(senha) {
+  const par = forge.pki.rsa.generateKeyPair(2048);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = par.publicKey;
+  cert.serialNumber = "01";
+  cert.validity.notBefore = new Date(Date.now() - 86_400_000);
+  cert.validity.notAfter = new Date(Date.now() + 300 * 86_400_000);
+  const nome = [{ name: "commonName", value: "EMPRESA FICTICIA:28771680000166" }];
+  cert.setSubject(nome);
+  cert.setIssuer(nome);
+  cert.sign(par.privateKey, forge.md.sha256.create());
+  const p12 = forge.pkcs12.toPkcs12Asn1(par.privateKey, [cert], senha, { algorithm: "3des" });
+  return forge.util.encode64(forge.asn1.toDer(p12).getBytes());
+}
+
+export const FISCAL = { ...FISCAL_PADRAO, prestadorInscricaoMunicipal: "58173714" };
+const TOMADOR = {
+  ...PESSOA_VAZIA,
+  documento: "11222333000181",
+  razao: "EMPRESA & FILHOS <TESTE> LTDA",
+  email: "teste@exemplo.com.br",
+  cep: "01001000",
+  logradouro: "PRAÇA DA SÉ",
+  numero: "100",
+  bairro: "SÉ",
+  cidade: "SÃO PAULO",
+  uf: "SP",
+  ibge: "3550308",
+};
+export const RPS = {
+  serie: "TESTE",
+  numero: 7,
+  data: "2026-12-03",
+  valor: 70,
+  codigoServico: "07412",
+  discriminacao: "Ordem de Serviço: 22011287\n\n\nPlaca:TST3B68\n\nLAVAGEM GERAL",
+  tomador: TOMADOR,
+  destinatario: null,
+};
+
+const pfx = pfxFicticio("segredo");
+
+test("Texto da assinatura do RPS: exemplo do manual 3.3.6 (versão 2.0)", () => {
+  assert.equal(
+    cadeiaAssinatura({
+      inscricao: "123456789012",
+      serie: "RTNT",
+      numero: 1,
+      data: "2026-01-01",
+      valor: 20500,
+      deducoes: 5000,
+      codigoServico: "2658",
+      documentoTomador: "131.674.742-54",
+    }),
+    "123456789012RTNT 00000000000120260101TNN00000000205000000000000050000002658100013167474254",
+  );
+});
+
+test("Certificado: abre com a senha certa e recusa a errada sem vazar nada", () => {
+  const c = abrirCertificado(pfx, "segredo");
+  assert.equal(c.nome, "EMPRESA FICTICIA");
+  assert.equal(c.documento, "28771680000166");
+  assert.throws(() => abrirCertificado(pfx, "errada"), /^Error: A senha do certificado está errada\.$/);
+  assert.throws(() => abrirCertificado(pfx.slice(0, 400), "segredo"), /inválido ou foi copiado pela metade/);
+});
+
+test("Pedido assinado: resumo e as duas assinaturas conferem", () => {
+  const c = abrirCertificado(pfx, "segredo");
+  const xml = montarPedidoLote([RPS], FISCAL, c);
+  const semAssinatura = xml.replace(/<Signature [\s\S]*<\/Signature>/, "");
+  assert.equal(/<DigestValue>([^<]+)</.exec(xml)[1], createHash("sha1").update(semAssinatura, "utf8").digest("base64"));
+
+  const confere = (texto, assinatura) => createVerify("RSA-SHA1").update(texto, "utf8").verify(c.certificadoPem, assinatura, "base64");
+  const info = /<SignedInfo>([\s\S]*)<\/SignedInfo>/.exec(xml)[1];
+  assert.ok(confere(`<SignedInfo xmlns="http://www.w3.org/2000/09/xmldsig#">${info}</SignedInfo>`, /<SignatureValue>([^<]+)</.exec(xml)[1]));
+  const cadeia = "000058173714TESTE00000000000720261203TNN00000000000700000000000000000007412211222333000181";
+  assert.ok(confere(cadeia, /<Assinatura>([^<]+)</.exec(xml)[1]));
+  assert.match(xml, /EMPRESA &amp; FILHOS &lt;TESTE&gt; LTDA/);
+  assert.match(xml, /<indDest>0<\/indDest><valores>/);
+});
+
+test("Discriminação: quebra de linha vira |", () => {
+  assert.equal(discriminacaoParaEnvio(RPS.discriminacao), "Ordem de Serviço: 22011287|||Placa:TST3B68||LAVAGEM GERAL");
+});
+
+test("Resposta da Prefeitura e descrição do serviço", () => {
+  const retorno =
+    '<RetornoEnvioLoteRPS xmlns="http://www.prefeitura.sp.gov.br/nfe"><Cabecalho xmlns="" Versao="2"><Sucesso>false</Sucesso></Cabecalho>' +
+    '<Alerta xmlns=""><Codigo>208</Codigo><Descricao>Alíquota difere</Descricao></Alerta>' +
+    '<Erro xmlns=""><Codigo>1206</Codigo><Descricao>Assinatura Digital do RPS incorreta.</Descricao></Erro></RetornoEnvioLoteRPS>';
+  const soap = `<s:Envelope><s:Body><TesteEnvioLoteRPSResponse><RetornoXML>${retorno.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</RetornoXML></TesteEnvioLoteRPSResponse></s:Body></s:Envelope>`;
+  assert.deepEqual(lerRetorno(soap), {
+    sucesso: false,
+    erros: [{ codigo: "1206", descricao: "Assinatura Digital do RPS incorreta." }],
+    alertas: [{ codigo: "208", descricao: "Alíquota difere" }],
+  });
+  assert.equal(lerRetorno("<html>erro</html>"), null);
+
+  const op = (nome, acao) => `<wsdl:operation name="${nome}"><soap12:operation soapAction="${acao}" style="document" /></wsdl:operation>`;
+  const wsdl = `<wsdl:portType><wsdl:operation name="TesteEnvioLoteRPS"><wsdl:input/></wsdl:operation></wsdl:portType>${op("EnvioLoteRPS", "real")}${op("TesteEnvioLoteRPS", "teste")}`;
+  assert.equal(acharOperacao(wsdl, "TesteEnvioLoteRPS"), "teste");
+  assert.equal(acharOperacao(wsdl, "NaoExiste"), null);
+});

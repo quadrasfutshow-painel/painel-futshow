@@ -8,6 +8,8 @@ import { formatarPlaca, normalizarPlaca } from "@/lib/placa";
 import { FormRegras } from "./form-regras";
 import { CodigosServico, FormFiscal } from "./form-fiscal";
 import { lerFiscal, listarCodigos } from "@/lib/fiscal-servidor";
+import { situacaoCertificado } from "@/lib/nfse-servidor";
+import { AvisoCertificado } from "../situacao-certificado";
 
 const diaValido = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 const somarDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -37,6 +39,7 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
         <h2 className="flex items-center gap-2 font-semibold">
           <FileText size={18} className="text-marca" /> Nota fiscal de serviço (Nota Paulistana)
         </h2>
+        {acesso.admin && <AvisoCertificado c={situacaoCertificado()} />}
         <FormFiscal atual={fiscal} />
         <div>
           <h3 className="mb-2 text-sm font-semibold">Códigos de serviço</h3>

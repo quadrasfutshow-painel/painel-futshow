@@ -287,6 +287,16 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   **Prévia** com o que falta, impostos calculados (ISS sobre o valor; IBS/CBS sobre o valor sem o ISS) e botões de copiar.
   Próximas etapas: teste no ambiente de homologação da Prefeitura com o certificado A1 (guardado só no servidor) e emissão automática.
 
+- **Teste de emissão (programado em 03/12/2026, ainda não testado com o certificado real):** em Orçamento → Nota fiscal, o
+  **administrador** tem o botão "Testar emissão". Usa só a operação `TesteEnvioLoteRPS` da Prefeitura, que confere tudo e
+  **não gera nota**; a emissão de verdade ainda não existe no código.
+  - Regras: manual do web service 3.3.6 e esquemas v02-5 (baixados do site da Prefeitura). Endereço: nfews.prefeitura.sp.gov.br.
+  - `lib/nfse.ts` monta e assina o XML; `lib/certificado.ts` abre o .pfx; `lib/nfse-servidor.ts` fala com a Prefeitura.
+  - O certificado A1 da Futshow fica **só** nas variáveis do Vercel `NFSE_CERTIFICADO` (arquivo .pfx em base64) e
+    `NFSE_CERTIFICADO_SENHA`, marcadas como "Sensitive". Nunca no código, no banco, no chat ou no GitHub.
+  - Até 50 notas por envio. Conferir no teste: PIS/COFINS/CSLL zerados e "uso ou consumo pessoal" (hoje sempre "não").
+  - Falta para emitir de verdade: numeração própria do RPS, gravar nº e código de verificação, permissão por usuário, cancelamento.
+
 ## 11. Pendências
 
 - Arquivo original do logo.

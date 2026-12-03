@@ -14,6 +14,7 @@ export type Pessoa = {
   bairro: string;
   cidade: string;
   uf: string;
+  ibge: string; // código do município (vem da busca por CEP)
 };
 
 export const PESSOA_VAZIA: Pessoa = {
@@ -27,6 +28,7 @@ export const PESSOA_VAZIA: Pessoa = {
   bairro: "",
   cidade: "",
   uf: "",
+  ibge: "",
 };
 
 export type ConfigFiscal = {
@@ -167,6 +169,9 @@ export function calcularImpostos(valorServicos: number, c: ConfigFiscal): Impost
 const reais = (v: number) => `R$ ${v.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 
 export type FormatoDiscriminacao = "ticket" | "detalhado";
+
+/** Stellantis Ticket: formato da NFS-e 5853 (sem valores por linha). */
+export const formatoDoCliente = (cliente: string): FormatoDiscriminacao => (cliente === "STELLANTIS_TICKET" ? "ticket" : "detalhado");
 
 /**
  * Texto da discriminação.

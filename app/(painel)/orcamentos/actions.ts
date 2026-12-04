@@ -3,6 +3,7 @@
 import { podeUsarAlguma } from "@/lib/acesso";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP } from "@/lib/datas";
 import { normalizarPlaca, placaValida } from "@/lib/placa";
@@ -204,4 +205,17 @@ export async function mudarSituacao(id: string, nova: SituacaoOrcamento, motivo 
 
   atualizarTelas(id);
   return { ok: true, dados: undefined };
+}
+
+// Exclui de vez (só administrador). As regras ficam no banco: pago ou com nota fiscal não pode.
+// Dando certo, volta para a lista: a página do orçamento não existe mais.
+export async function excluirOrcamento(id: string): Promise<{ ok: false; erro: string }> {
+  if (!(await podeUsarAlguma(["orcamentos"]))) return { ok: false, erro: "Sem permissão para esta ação." };
+  const { supabase } = await usuarioAtual();
+  const { error } = await supabase.rpc("excluir_orcamento", { alvo: id });
+  // P0001 = recusado por uma regra do banco, com a explicação em português.
+  if (error) return { ok: false, erro: error.code === "P0001" ? error.message : "Não foi possível excluir. Tente novamente." };
+
+  atualizarTelas();
+  redirect("/orcamentos");
 }

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Ban, Trash2 } from "lucide-react";
 import {
   COR_SITUACAO_ORCAMENTO,
   DICA_SITUACAO_ORCAMENTO,
@@ -9,13 +10,24 @@ import {
   SITUACOES_ORCAMENTO,
   type SituacaoOrcamento,
 } from "@/lib/tipos";
-import { mudarSituacao, salvarNota } from "../actions";
+import { excluirOrcamento, mudarSituacao, salvarNota } from "../actions";
 
-// Situação: todas as opções, em qualquer ordem. Cancelar pede o motivo.
-export function AcoesOrcamento({ id, situacao }: { id: string; situacao: SituacaoOrcamento }) {
+// Situação: todas as opções, em qualquer ordem. Cancelar (pede o motivo) e excluir têm botão próprio.
+export function AcoesOrcamento({
+  id,
+  numero,
+  situacao,
+  podeExcluir,
+}: {
+  id: string;
+  numero: number;
+  situacao: SituacaoOrcamento;
+  podeExcluir: boolean;
+}) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
   const [escolhida, setEscolhida] = useState<SituacaoOrcamento | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState("");
 
@@ -31,20 +43,34 @@ export function AcoesOrcamento({ id, situacao }: { id: string; situacao: Situaca
     });
   }
 
+  function escolher(s: SituacaoOrcamento) {
+    setErro("");
+    setExcluindo(false);
+    setEscolhida(s);
+  }
+
+  function excluir() {
+    setErro("");
+    iniciar(async () => {
+      const r = await excluirOrcamento(id); // dando certo, vai para a lista
+      if (r && !r.ok) setErro(r.erro);
+    });
+  }
+
+  const botaoPerigo =
+    "inline-flex items-center gap-2 rounded-lg border border-perigo/50 px-4 py-2 text-sm text-perigo hover:bg-perigo/10 disabled:opacity-60";
+
   return (
     <section className="space-y-3 rounded-2xl border border-borda bg-painel p-4">
       <h2 className="font-semibold">Situação</h2>
       <div className="flex flex-wrap gap-2">
-        {SITUACOES_ORCAMENTO.map((s) => (
+        {SITUACOES_ORCAMENTO.filter((s) => s !== "cancelado" || s === situacao).map((s) => (
           <button
             key={s}
             type="button"
             disabled={s === situacao || enviando}
             title={DICA_SITUACAO_ORCAMENTO[s]}
-            onClick={() => {
-              setErro("");
-              setEscolhida(s);
-            }}
+            onClick={() => escolher(s)}
             className={`rounded-full border px-3 py-1.5 text-sm ${
               s === situacao
                 ? `${COR_SITUACAO_ORCAMENTO[s]} border-transparent font-semibold`
@@ -98,10 +124,57 @@ export function AcoesOrcamento({ id, situacao }: { id: string; situacao: Situaca
           </div>
         </div>
       )}
+
+      {excluindo && (
+        <div className="space-y-2 rounded-xl bg-fundo p-3">
+          <p className="text-sm">
+            Excluir o orçamento <span className="font-semibold">Nº {numero}</span> de vez?{" "}
+            <span className="text-suave">
+              Não dá para desfazer.{situacao !== "cancelado" && " Para manter no histórico, use Cancelar orçamento."}
+            </span>
+          </p>
+          <div className="flex gap-2">
+            <button type="button" onClick={excluir} disabled={enviando} className={botaoPerigo}>
+              {enviando ? "Excluindo..." : "Sim, excluir"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setExcluindo(false)}
+              disabled={enviando}
+              className="rounded-lg border border-borda px-4 text-sm text-suave hover:text-texto"
+            >
+              Voltar
+            </button>
+          </div>
+        </div>
+      )}
       {erro && (
         <p role="alert" className="text-sm text-perigo">
           {erro}
         </p>
+      )}
+
+      {!escolhida && !excluindo && (situacao !== "cancelado" || podeExcluir) && (
+        <div className="flex flex-wrap gap-2 border-t border-borda pt-3">
+          {situacao !== "cancelado" && (
+            <button type="button" onClick={() => escolher("cancelado")} disabled={enviando} className={botaoPerigo}>
+              <Ban size={16} /> Cancelar orçamento
+            </button>
+          )}
+          {podeExcluir && (
+            <button
+              type="button"
+              onClick={() => {
+                setErro("");
+                setExcluindo(true);
+              }}
+              disabled={enviando}
+              className={botaoPerigo}
+            >
+              <Trash2 size={16} /> Excluir
+            </button>
+          )}
+        </div>
       )}
     </section>
   );

@@ -12,7 +12,6 @@ import { AcoesOrcamento, DadosNota } from "./acoes-orcamento";
 
 export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[id]">) {
   const acesso = await exigirTela("orcamentos");
-  void acesso;
   const { id } = await params;
   const [o, config] = await Promise.all([carregarOrcamento(id), lerConfig()]);
   if (!o) notFound();
@@ -106,7 +105,12 @@ export default async function VerOrcamento({ params }: PageProps<"/orcamentos/[i
 
       <DadosNota id={o.id} notaFiscal={o.notaFiscal ?? ""} os={o.os ?? ""} aposDia25={o.aposDia25} />
 
-      <AcoesOrcamento id={o.id} situacao={o.situacao} />
+      <AcoesOrcamento
+        id={o.id}
+        numero={o.numero}
+        situacao={o.situacao}
+        podeExcluir={acesso.admin && o.situacao !== "pago" && !o.notaFiscal}
+      />
 
       <section className="rounded-2xl border border-borda bg-painel p-4 text-sm">
         <ul className="space-y-1">

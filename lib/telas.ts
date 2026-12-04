@@ -5,6 +5,7 @@ export const TELAS = [
   { chave: "aprovacao", nome: "Aprovação", href: "/aprovacao" },
   { chave: "veiculos", nome: "Veículos", href: "/veiculos" },
   { chave: "programacoes", nome: "Programações", href: "/programacoes" },
+  { chave: "saidas", nome: "Saídas", href: "/saidas" },
   { chave: "orcamentos", nome: "Orçamentos", href: "/orcamentos" },
   { chave: "oficina", nome: "Oficina", href: "/oficina" },
   { chave: "financeiro", nome: "Financeiro", href: "/financeiro" },
@@ -18,7 +19,8 @@ export const TODAS_AS_TELAS = TELAS.map((t) => t.chave) as Tela[];
 
 // Atalhos para marcar as telas de uma vez (decididos em 28/11/2026).
 export const ATALHOS: { nome: string; telas: Tela[]; verValores: boolean }[] = [
-  { nome: "Portaria", telas: ["entradas", "veiculos", "programacoes"], verValores: false },
+  { nome: "Portaria", telas: ["entradas", "saidas", "veiculos", "programacoes"], verValores: false },
+  { nome: "Só saídas", telas: ["saidas"], verValores: false },
   { nome: "Aprovador", telas: ["aprovacao", "veiculos", "programacoes"], verValores: true },
   { nome: "Oficina", telas: ["orcamentos", "oficina", "veiculos"], verValores: false },
   { nome: "Financeiro", telas: ["financeiro", "veiculos", "orcamentos", "oficina"], verValores: true },

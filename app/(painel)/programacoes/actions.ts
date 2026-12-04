@@ -7,7 +7,6 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDia } from "@/lib/datas";
 import { lerHorario, mostrarHorario, type TipoProgramacao } from "@/lib/programacao";
 import type { Resultado } from "@/lib/tipos";
-import { registrarSaida, type DadosSaida } from "../veiculos/actions";
 
 async function usuarioAtual() {
   const supabase = await criarClienteServidor();
@@ -21,6 +20,7 @@ async function usuarioAtual() {
 
 function atualizarTelas() {
   revalidatePath("/programacoes");
+  revalidatePath("/saidas");
   revalidatePath("/veiculos", "layout");
 }
 
@@ -132,27 +132,9 @@ export async function concluirServico(id: string, feito: boolean): Promise<Resul
   return { ok: true, dados: undefined };
 }
 
-// Carro retirado: registra a saída do pátio (a saída marca o agendamento como "retirado").
-export async function confirmarRetirada(id: string, dados: DadosSaida): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  const { supabase } = await usuarioAtual();
-  const { data: ag } = await supabase
-    .from("agendamentos")
-    .select("estadia_id, situacao, estadias(veiculos(placa))")
-    .eq("id", id)
-    .maybeSingle();
-  if (!ag || !["agendado", "nao_retirado"].includes(ag.situacao as string)) {
-    return { ok: false, erro: "Este agendamento não está mais em aberto." };
-  }
-  const placa = (ag.estadias as unknown as { veiculos: { placa: string } | null } | null)?.veiculos?.placa ?? "";
-  const r = await registrarSaida(ag.estadia_id as string, placa, dados);
-  if (!r.ok) return r;
-  atualizarTelas();
-  return { ok: true, dados: undefined };
-}
-
+// Marcado na aba Saídas, por quem libera os carros.
 export async function naoRetirou(id: string, motivo: string): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
+  if (!(await podeUsarAlguma(["saidas"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const { supabase, usuarioId, email } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
   const historico = await anotar(supabase, id, email, `não retirou${motivo.trim() ? ` (${motivo.trim()})` : ""}`);

@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Plus, X } from "lucide-react";
-import { agoraParaInput, formatarDia } from "@/lib/datas";
+import { formatarDia } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
 import { BLOCOS, type Bloco } from "@/lib/programacao";
 import type { Categoria, Resultado } from "@/lib/tipos";
@@ -12,10 +12,8 @@ import { CampoPlaca } from "../campo-placa";
 import {
   cancelarAgendamento,
   concluirServico,
-  confirmarRetirada,
   criarAgendamento,
   editarAgendamento,
-  naoRetirou,
   reagendar,
   trocarVeiculo,
 } from "./actions";
@@ -29,7 +27,7 @@ type Veiculo = {
   comRetirada: boolean;
   comServico: boolean;
 };
-type Acao = "retirado" | "editar" | "nao" | "reagendar" | "trocar" | "cancelar";
+type Acao = "editar" | "reagendar" | "trocar" | "cancelar";
 type Modal = { tipo: Acao; p: Programacao };
 
 const campo = "w-full rounded-lg border border-borda bg-fundo px-3 py-2 outline-none focus:border-marca";
@@ -171,13 +169,15 @@ function Linha({
         {s && <span className={`rounded-full px-2.5 py-0.5 text-xs ${s.cor}`}>{s.nome}</span>}
         {aberta(p) && (
           <span className="flex gap-2">
-            <button
-              onClick={() => (servico ? marcar(true) : abrir("retirado", p))}
-              disabled={enviando}
-              className="rounded-lg border border-green-500/60 px-3 py-1.5 text-sm text-green-400 hover:bg-green-500/10 disabled:opacity-60"
-            >
-              {servico ? "Feito" : "Retirado"}
-            </button>
+            {servico && (
+              <button
+                onClick={() => marcar(true)}
+                disabled={enviando}
+                className="rounded-lg border border-green-500/60 px-3 py-1.5 text-sm text-green-400 hover:bg-green-500/10 disabled:opacity-60"
+              >
+                Feito
+              </button>
+            )}
             <button aria-label="Mais opções" aria-expanded={mais} onClick={() => setMais(!mais)} className={botao}>
               <MoreHorizontal size={16} />
             </button>
@@ -194,11 +194,6 @@ function Linha({
           <button onClick={() => abrir("editar", p)} className={botao}>
             Editar
           </button>
-          {!servico && p.situacao === "agendado" && (
-            <button onClick={() => abrir("nao", p)} className={botao}>
-              Não retirou
-            </button>
-          )}
           <button onClick={() => abrir("reagendar", p)} className={botao}>
             Mudar o dia
           </button>
@@ -314,9 +309,7 @@ function Adicionar({ bloco, dia, veiculos }: { bloco: Bloco; dia: string; veicul
 }
 
 const TITULOS: Record<Acao, string> = {
-  retirado: "Confirmar retirada (registra a saída do pátio)",
   editar: "Editar",
-  nao: "Não retirou",
   reagendar: "Mudar o dia",
   trocar: "Trocar o carro",
   cancelar: "Cancelar programação",
@@ -337,23 +330,17 @@ function JanelaAcao({
   const [enviando, iniciar] = useTransition();
   const [erro, setErro] = useState("");
   const [motivo, setMotivo] = useState("");
-  const [saida, setSaida] = useState(agoraParaInput());
-  const [como, setComo] = useState("RETIRADA AGENDADA");
-  const [condutor, setCondutor] = useState(p.retira ?? "");
   const [novaData, setNovaData] = useState(p.data < hoje ? hoje : p.data);
   const [horario, setHorario] = useState(p.horario);
   const [modelo, setModelo] = useState(p.modelo);
   const [retira, setRetira] = useState(p.retira ?? "");
   const [novoVeiculo, setNovoVeiculo] = useState("");
-  const pedeMotivo = tipo !== "retirado" && tipo !== "editar";
 
   function confirmar() {
     setErro("");
     iniciar(async () => {
       let r: Resultado;
-      if (tipo === "retirado") r = await confirmarRetirada(p.id, { saida, como, condutor });
-      else if (tipo === "editar") r = await editarAgendamento(p.id, { modelo, horario, retira });
-      else if (tipo === "nao") r = await naoRetirou(p.id, motivo);
+      if (tipo === "editar") r = await editarAgendamento(p.id, { modelo, horario, retira });
       else if (tipo === "reagendar") r = await reagendar(p.id, novaData, horario, motivo);
       else if (tipo === "trocar") r = await trocarVeiculo(p.id, novoVeiculo, motivo);
       else r = await cancelarAgendamento(p.id, motivo);
@@ -380,20 +367,6 @@ function JanelaAcao({
             <X size={20} />
           </button>
         </div>
-
-        {tipo === "retirado" && (
-          <>
-            <Campo rotulo="Data e hora da saída *">
-              <input type="datetime-local" value={saida} onChange={(e) => setSaida(e.target.value)} className={campo} />
-            </Campo>
-            <Campo rotulo="Como o carro saiu *">
-              <input value={como} onChange={(e) => setComo(e.target.value)} className={`${campo} uppercase`} />
-            </Campo>
-            <Campo rotulo="Condutor / quem retirou">
-              <input value={condutor} onChange={(e) => setCondutor(e.target.value)} className={`${campo} uppercase`} />
-            </Campo>
-          </>
-        )}
 
         {tipo === "editar" && (
           <Campo rotulo="Modelo">
@@ -428,8 +401,8 @@ function JanelaAcao({
           </Campo>
         )}
 
-        {pedeMotivo && (
-          <Campo rotulo={tipo === "nao" ? "Motivo (opcional)" : "Motivo *"}>
+        {tipo !== "editar" && (
+          <Campo rotulo="Motivo *">
             <input value={motivo} onChange={(e) => setMotivo(e.target.value)} className={campo} />
           </Campo>
         )}

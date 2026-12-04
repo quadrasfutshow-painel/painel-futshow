@@ -308,6 +308,10 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   que a equipe usava: placa, modelo, horário (ou texto, ex.: BOLSÃO), data e quem retira/serviço. A impressão traz os 3 juntos.
   O modelo fica no cadastro da placa (`veiculos.modelo`). Substitui a lista de preparo e a agenda antiga descritas acima.
 
+- **Saídas (04/12/2026):** aba própria para quem libera os carros. Mostra as retiradas da Programação (do dia e atrasadas), avisa se
+  falta serviço ou se o carro está na oficina, registra a saída (a Programação vira "Retirado") ou "Não retirou", e aceita carro sem
+  programação. Permissão separada ("saidas"); a aba Programações não registra mais saída.
+
 ## 11. Pendências
 
 - Arquivo original do logo.

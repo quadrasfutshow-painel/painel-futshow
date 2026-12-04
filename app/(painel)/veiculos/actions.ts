@@ -27,7 +27,7 @@ export type DadosSaida = {
 
 // Registra a saída: o veículo deixa o pátio. Data, hora e responsável ficam gravados.
 export async function registrarSaida(estadiaId: string, placa: string, dados: DadosSaida): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["veiculos", "programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
+  if (!(await podeUsarAlguma(["veiculos", "saidas"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   const como = dados.como.trim();
   if (!como) return { ok: false, erro: "Informe como o carro saiu." };
   const saidaEm = inputParaISO(dados.saida);
@@ -67,6 +67,7 @@ export async function registrarSaida(estadiaId: string, placa: string, dados: Da
     .in("situacao", ["agendado", "nao_retirado"]);
 
   revalidatePath("/programacoes");
+  revalidatePath("/saidas");
   atualizarTelas(placa);
   return { ok: true, dados: undefined };
 }

@@ -312,6 +312,9 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   falta serviço ou se o carro está na oficina, registra a saída (a Programação vira "Retirado") ou "Não retirou", e aceita carro sem
   programação. Permissão separada ("saidas"); a aba Programações não registra mais saída.
 
+- **Travas por usuário (04/12/2026):** o banco obedece às telas liberadas em Usuários (antes, só as telas escondiam). Tela nova que leia ou
+  grave uma tabela precisa entrar nas regras de `20261204020000_travas_por_usuario.sql`. Emergência: `supabase/testes/desfazer_travas.sql`.
+
 ## 11. Pendências
 
 - Arquivo original do logo.

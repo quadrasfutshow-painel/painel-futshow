@@ -28,10 +28,8 @@ export const acessoAtual = cache(async (): Promise<Acesso | null> => {
     .select("nome, telas, ver_valores, admin, ativo, trocar_senha")
     .eq("id", id)
     .maybeSingle();
-  if (error) {
-    // Script do banco de usuários ainda não rodado: mantém o funcionamento antigo (tudo liberado).
-    return { id, nome: "", email: String(data?.claims?.email ?? ""), telas: TODAS_AS_TELAS, verValores: true, admin: true, trocarSenha: false };
-  }
+  // Na dúvida, não libera nada.
+  if (error) throw new Error("Não foi possível conferir o seu acesso. Atualize a página.");
   if (!p || p.ativo === false) return null;
 
   const admin = Boolean(p.admin);

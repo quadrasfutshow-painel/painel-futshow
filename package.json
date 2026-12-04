@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/diarias.test.mjs tests/fiscal.test.mjs tests/nfse.test.mjs tests/programacao.test.mjs"
+    "test": "node --test tests/diarias.test.mjs tests/fiscal.test.mjs tests/nfse.test.mjs tests/programacao.test.mjs tests/backup.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

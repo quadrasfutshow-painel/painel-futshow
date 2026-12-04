@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { FileText, History, SlidersHorizontal } from "lucide-react";
+import { DatabaseBackup, FileText, History, SlidersHorizontal } from "lucide-react";
 import { exigirTela } from "@/lib/acesso";
 import { lerConfig } from "@/lib/config";
+import { criarClienteServidor } from "@/lib/supabase/server";
 import { lerHistorico } from "@/lib/historico";
 import { dataSP, formatarDataHora } from "@/lib/datas";
 import { formatarPlaca, normalizarPlaca } from "@/lib/placa";
+import { BotaoBackup } from "./botao-backup";
 import { FormRegras } from "./form-regras";
 import { CodigosServico, FormFiscal } from "./form-fiscal";
 import { lerFiscal, listarCodigos } from "@/lib/fiscal-servidor";
@@ -17,6 +19,9 @@ const somarDias = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
   const acesso = await exigirTela("configuracoes");
   const [config, fiscal, codigos] = await Promise.all([lerConfig(), lerFiscal(), listarCodigos()]);
+
+  const supabase = await criarClienteServidor();
+  const { data: backup } = await supabase.from("configuracoes").select("valor").eq("chave", "ultimo_backup").maybeSingle();
 
   const p = await searchParams;
   const hoje = dataSP();
@@ -46,6 +51,15 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
           <CodigosServico codigos={codigos} />
         </div>
       </section>
+
+      {acesso.admin && (
+        <section className="rounded-2xl border border-borda bg-painel p-5">
+          <h2 className="mb-3 flex items-center gap-2 font-semibold">
+            <DatabaseBackup size={18} className="text-marca" /> Backup dos dados
+          </h2>
+          <BotaoBackup ultimo={typeof backup?.valor === "string" ? backup.valor : null} />
+        </section>
+      )}
 
       {historico && (
         <section className="space-y-3">

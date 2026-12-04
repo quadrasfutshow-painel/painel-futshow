@@ -315,6 +315,9 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - **Travas por usuário (04/12/2026):** o banco obedece às telas liberadas em Usuários (antes, só as telas escondiam). Tela nova que leia ou
   grave uma tabela precisa entrar nas regras de `20261204020000_travas_por_usuario.sql`. Emergência: `supabase/testes/desfazer_travas.sql`.
 
+- **Backup (04/12/2026):** Configurações > Backup dos dados (só administrador) baixa tudo em .json, menos as fotos. Para voltar:
+  `node scripts/restaurar-backup.mjs arquivo.json` cria um .sql que devolve só as linhas que faltam.
+
 ## 11. Pendências
 
 - Arquivo original do logo.

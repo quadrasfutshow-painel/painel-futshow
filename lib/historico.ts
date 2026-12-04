@@ -58,6 +58,7 @@ const NOME_CONFIG: Record<string, string> = {
   zerokm_abastecimento: "Abastecimento 0 KM (R$)",
   zerokm_movimentacao: "Movimentação 0 KM (R$)",
   oficina_aliquota_nf: "Imposto da nota fiscal da oficina (%)",
+  ultimo_backup: "Backup baixado",
 };
 const NOME_CAT_FECHAMENTO: Record<string, string> = { "0KM": " · 0 KM", SEMINOVO: " · Seminovos" };
 const SITUACAO_RETIRADA: Record<string, string> = {

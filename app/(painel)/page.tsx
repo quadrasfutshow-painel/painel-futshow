@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { mostrarHorario } from "@/lib/programacao";
 import { CalendarClock, CarFront, CheckCircle2, ClipboardCheck, LogIn, LogOut, ReceiptText, Sparkles, Wallet } from "lucide-react";
 import { exigirTela } from "@/lib/acesso";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -12,9 +13,8 @@ const DIA = 86_400_000;
 type Retirada = {
   id: string;
   hora: string | null;
+  hora_texto: string | null;
   retira: string | null;
-  preparo: boolean;
-  preparo_feito_em: string | null;
   situacao: "agendado" | "nao_retirado" | "retirado" | "cancelado";
   estadias: { veiculos: { placa: string } | null } | null;
 };
@@ -65,8 +65,9 @@ export default async function Dashboard() {
     tem("programacoes")
       ? supabase
           .from("agendamentos")
-          .select("id, hora, retira, preparo, preparo_feito_em, situacao, estadias(veiculos(placa))")
+          .select("id, hora, hora_texto, retira, situacao, estadias(veiculos(placa))")
           .eq("data", hoje)
+          .eq("tipo", "retirada")
           .neq("situacao", "cancelado")
           .order("hora", { nullsFirst: false })
       : null,
@@ -186,12 +187,9 @@ export default async function Dashboard() {
                 return (
                   <li key={r.id}>
                     <Link href={`/veiculos/${placa}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-painel-2">
-                      <span className="w-12 text-sm text-suave">{r.hora ? r.hora.slice(0, 5) : "--:--"}</span>
+                      <span className="w-16 text-sm text-suave">{mostrarHorario(r.hora, r.hora_texto) || "--:--"}</span>
                       <span className="font-bold tracking-wider">{placa}</span>
                       {r.retira && <span className="text-sm text-suave">{r.retira}</span>}
-                      {r.preparo && !r.preparo_feito_em && r.situacao === "agendado" && (
-                        <span className="rounded-full bg-marca/15 px-2 py-0.5 text-xs text-marca">preparo pendente</span>
-                      )}
                       <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-medium ${s.cor}`}>{s.texto}</span>
                     </Link>
                   </li>

@@ -101,8 +101,9 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
   const { data: agendamento } = aberta
     ? await supabase
         .from("agendamentos")
-        .select("data, hora, retira, situacao")
+        .select("data, hora, hora_texto, retira, situacao")
         .eq("estadia_id", aberta.id)
+        .eq("tipo", "retirada")
         .in("situacao", ["agendado", "nao_retirado"])
         .maybeSingle()
     : { data: null };
@@ -135,7 +136,7 @@ export default async function FichaVeiculo({ params }: PageProps<"/veiculos/[pla
           >
             {agendamento.situacao === "nao_retirado" ? "Não retirou na data agendada" : "Retirada agendada"} para{" "}
             {formatarDia(agendamento.data as string)}
-            {agendamento.hora ? ` às ${String(agendamento.hora).slice(0, 5)}` : ""}
+            {agendamento.hora ? ` às ${String(agendamento.hora).slice(0, 5)}` : agendamento.hora_texto ? ` · ${agendamento.hora_texto}` : ""}
             {agendamento.retira ? ` · ${agendamento.retira}` : ""}
           </Link>
         )}

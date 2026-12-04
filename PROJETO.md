@@ -304,8 +304,11 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.
   Excluir é só do administrador e não vale para orçamento pago ou com nota fiscal (regra no banco: função `excluir_orcamento`).
 
+- **Programações em 3 blocos (04/12/2026):** 0 KM (verde), Seminovos (azul-claro) e Serviços / preparação (azul), como a folha
+  que a equipe usava: placa, modelo, horário (ou texto, ex.: BOLSÃO), data e quem retira/serviço. A impressão traz os 3 juntos.
+  O modelo fica no cadastro da placa (`veiculos.modelo`). Substitui a lista de preparo e a agenda antiga descritas acima.
+
 ## 11. Pendências
 
 - Arquivo original do logo.
-- Função da aba Programações.
 - Definição dos perfis de acesso.

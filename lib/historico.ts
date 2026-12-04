@@ -31,7 +31,7 @@ const AREA: Record<string, string> = {
   estadia_fotos: "Fotos",
   orcamentos: "Orçamento",
   orcamento_itens: "Orçamento",
-  agendamentos: "Retirada",
+  agendamentos: "Programação",
   configuracoes: "Configurações",
   perfis: "Usuários",
   fechamentos: "Financeiro",
@@ -65,6 +65,7 @@ const SITUACAO_RETIRADA: Record<string, string> = {
   nao_retirado: "não retirou",
   retirado: "retirada",
   cancelado: "cancelada",
+  feito: "feita",
 };
 
 function descrever(r: Registro): string {
@@ -115,14 +116,16 @@ function descrever(r: Registro): string {
     }
 
     case "agendamentos": {
-      if (r.acao === "INSERT") return `Retirada agendada para ${dia(d.data)}${d.hora ? ` ${txt(d.hora).slice(0, 5)}` : ""}${d.retira ? ` · ${txt(d.retira)}` : ""}`;
+      const nome = (d.tipo ?? a.tipo) === "servico" ? "Serviço" : "Retirada";
+      if (r.acao === "DELETE") return `${nome}: programação de ${dia(a.data)} apagada`;
+      if (r.acao === "INSERT")
+        return `${nome} em ${dia(d.data)}${d.hora ? ` ${txt(d.hora).slice(0, 5)}` : ""}${d.retira ? ` · ${txt(d.retira)}` : ""}`;
       if (mudou("historico")) {
         const ultima = txt(d.historico).split("\n").pop() ?? "";
-        return `Retirada: ${ultima.replace(/^[^:]*:\s*/, "")}`;
+        return `${nome}: ${ultima.replace(/^[^:]*:\s*/, "")}`;
       }
-      if (mudou("situacao")) return `Retirada ${SITUACAO_RETIRADA[txt(d.situacao)] ?? txt(d.situacao)}`;
-      if (mudou("preparo_feito_em")) return d.preparo_feito_em ? "Preparo feito" : "Preparo desmarcado";
-      return "Agendamento alterado";
+      if (mudou("situacao")) return `${nome}: programação ${SITUACAO_RETIRADA[txt(d.situacao)] ?? txt(d.situacao)}`;
+      return `${nome}: programação alterada`;
     }
 
     case "configuracoes":

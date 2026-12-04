@@ -1,4 +1,5 @@
 import "server-only";
+import { mostrarHorario } from "@/lib/programacao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, diasNoPatio, formatarDataHora, formatarDia, formatarDinheiro } from "@/lib/datas";
 import { centavos } from "@/lib/diarias";
@@ -457,14 +458,13 @@ async function relatorioOficina(mes: string): Promise<Relatorio> {
 type Agendamento = {
   data: string;
   hora: string | null;
+  hora_texto: string | null;
   retira: string | null;
-  preparo: boolean;
-  preparo_feito_em: string | null;
   situacao: "agendado" | "nao_retirado" | "retirado" | "cancelado";
   retirado_em: string | null;
   historico: string | null;
   observacoes: string | null;
-  estadias: { veiculos: { placa: string } | null } | null;
+  estadias: { veiculos: { placa: string; modelo: string | null } | null } | null;
 };
 
 const NOME_RETIRADA: Record<Agendamento["situacao"], string> = {
@@ -479,7 +479,8 @@ async function retiradas(de: string, ate: string): Promise<Relatorio> {
   const lista = await todas<Agendamento>((a, b) =>
     supabase
       .from("agendamentos")
-      .select("data, hora, retira, preparo, preparo_feito_em, situacao, retirado_em, historico, observacoes, estadias(veiculos(placa))")
+      .select("data, hora, hora_texto, retira, situacao, retirado_em, historico, observacoes, estadias(veiculos(placa, modelo))")
+      .eq("tipo", "retirada")
       .gte("data", de)
       .lte("data", ate)
       .order("data")
@@ -498,23 +499,23 @@ async function retiradas(de: string, ate: string): Promise<Relatorio> {
     filtro: periodo(de, ate),
     colunas: [
       { titulo: "Data", largura: 11 },
-      { titulo: "Hora", largura: 7 },
+      { titulo: "Horário", largura: 10 },
       { titulo: "Placa", tipo: "placa", largura: 12 },
+      { titulo: "Modelo", largura: 14 },
       { titulo: "Quem retira", largura: 18 },
       { titulo: "Situação", largura: 12 },
       { titulo: "Retirado em", largura: 17 },
-      { titulo: "Preparo", largura: 10 },
       { titulo: "Histórico", largura: 60 },
       { titulo: "Observações", largura: 30 },
     ],
     linhas: lista.map((x) => [
       formatarDia(x.data),
-      x.hora ? x.hora.slice(0, 5) : "",
+      mostrarHorario(x.hora, x.hora_texto),
       x.estadias?.veiculos?.placa ?? "",
+      x.estadias?.veiculos?.modelo ?? "",
       x.retira ?? "",
       NOME_RETIRADA[x.situacao],
       x.retirado_em ? formatarDataHora(x.retirado_em) : "",
-      x.preparo ? (x.preparo_feito_em ? "Feito" : "Pendente") : "",
       (x.historico ?? "").replace(/\n/g, " | "),
       x.observacoes ?? "",
     ]),

@@ -1,357 +1,334 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, CalendarPlus, Droplets, X } from "lucide-react";
+import { MoreHorizontal, Plus, X } from "lucide-react";
 import { agoraParaInput, formatarDia } from "@/lib/datas";
 import { formatarPlaca } from "@/lib/placa";
-import { NOME_CATEGORIA, type Categoria, type Resultado } from "@/lib/tipos";
+import { BLOCOS, type Bloco } from "@/lib/programacao";
+import type { Categoria, Resultado } from "@/lib/tipos";
 import { CampoPlaca } from "../campo-placa";
 import {
   cancelarAgendamento,
+  concluirServico,
   confirmarRetirada,
   criarAgendamento,
-  marcarPreparo,
+  editarAgendamento,
   naoRetirou,
   reagendar,
   trocarVeiculo,
 } from "./actions";
+import type { Programacao } from "./dados";
 
-export type Agendamento = {
-  id: string;
+type Veiculo = {
   estadiaId: string;
-  data: string;
-  hora: string | null;
-  retira: string | null;
-  preparo: boolean;
-  preparoFeito: boolean;
-  observacoes: string | null;
-  historico: string | null;
-  situacao: "agendado" | "nao_retirado" | "retirado" | "cancelado";
   placa: string;
+  modelo: string;
   categoria: Categoria;
+  comRetirada: boolean;
+  comServico: boolean;
+};
+type Acao = "retirado" | "editar" | "nao" | "reagendar" | "trocar" | "cancelar";
+type Modal = { tipo: Acao; p: Programacao };
+
+const campo = "w-full rounded-lg border border-borda bg-fundo px-3 py-2 outline-none focus:border-marca";
+const aberta = (p: Programacao) => p.situacao === "agendado" || p.situacao === "nao_retirado";
+
+// Carros que podem entrar em cada bloco (do pátio, sem outra programação igual em aberto).
+const livresPara = (bloco: Bloco, veiculos: Veiculo[]) =>
+  veiculos.filter((v) => (bloco === "SERVICO" ? !v.comServico : v.categoria === bloco && !v.comRetirada));
+
+const AVISO_PLACA: Record<Bloco, string> = {
+  "0KM": "Não é um 0 KM do pátio, ou já tem retirada programada.",
+  SEMINOVO: "Não é um seminovo do pátio, ou já tem retirada programada.",
+  SERVICO: "Não está no pátio, ou já tem serviço programado.",
 };
 
-type Veiculo = { estadiaId: string; placa: string; agendado: boolean };
-type Modal = null | { tipo: "retirado" | "nao" | "reagendar" | "trocar" | "cancelar"; ag: Agendamento };
-
-const SITUACAO: Record<Agendamento["situacao"], { nome: string; cor: string }> = {
-  agendado: { nome: "Agendado", cor: "bg-sky-500/15 text-sky-400" },
-  nao_retirado: { nome: "Não retirou", cor: "bg-yellow-500/15 text-yellow-400" },
-  retirado: { nome: "Retirado", cor: "bg-green-500/15 text-green-400" },
-  cancelado: { nome: "Cancelado", cor: "bg-perigo/15 text-perigo" },
-};
-
-const campo = "w-full rounded-lg border border-borda bg-fundo px-3 py-2.5 outline-none focus:border-marca";
+function etiqueta(p: Programacao): { nome: string; cor: string } | null {
+  if (p.situacao === "nao_retirado") return { nome: "Não retirou", cor: "bg-yellow-500/15 text-yellow-400" };
+  if (p.situacao === "cancelado") return { nome: "Cancelado", cor: "bg-perigo/15 text-perigo" };
+  if (p.situacao === "feito") return { nome: "Feito", cor: "bg-green-500/15 text-green-400" };
+  if (p.situacao === "retirado")
+    return { nome: p.tipo === "servico" ? "Carro saiu" : "Retirado", cor: "bg-green-500/15 text-green-400" };
+  return null;
+}
 
 export function Agenda({
   dia,
   hoje,
-  agendamentos,
+  programacoes,
   pendentes,
-  preparo,
   veiculos,
-  sugestoes,
+  quemRetira,
+  servicos,
 }: {
   dia: string;
   hoje: string;
-  agendamentos: Agendamento[];
-  pendentes: Agendamento[];
-  preparo: Agendamento[];
+  programacoes: Programacao[];
+  pendentes: Programacao[];
   veiculos: Veiculo[];
-  sugestoes: string[];
+  quemRetira: string[];
+  servicos: string[];
 }) {
-  const [novo, setNovo] = useState(false);
-  const [modal, setModal] = useState<Modal>(null);
-  const abertos = agendamentos.filter((a) => a.situacao === "agendado" || a.situacao === "nao_retirado");
-  const fechados = agendamentos.filter((a) => !abertos.includes(a));
+  const [modal, setModal] = useState<Modal | null>(null);
+  const abrir = (tipo: Acao, p: Programacao) => setModal({ tipo, p });
 
   return (
     <>
       <datalist id="quem-retira">
-        {sugestoes.map((s) => (
+        {quemRetira.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="servicos">
+        {servicos.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
 
-      {!novo ? (
-        <button
-          onClick={() => setNovo(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-marca px-4 py-2.5 font-semibold text-black hover:bg-marca-forte"
-        >
-          <CalendarPlus size={18} /> Novo agendamento
-        </button>
-      ) : (
-        <NovoAgendamento dia={dia < hoje ? hoje : dia} hoje={hoje} veiculos={veiculos} fechar={() => setNovo(false)} />
-      )}
-
       {dia === hoje && pendentes.length > 0 && (
-        <Secao titulo="Pendentes de dias anteriores" quantidade={pendentes.length} destaque>
-          {pendentes.map((a) => (
-            <Cartao key={a.id} ag={a} mostrarData abrir={(tipo) => setModal({ tipo, ag: a })} />
-          ))}
-        </Secao>
+        <section className="rounded-2xl border border-yellow-500/40 bg-painel">
+          <h2 className="border-b border-borda px-4 py-2.5 font-semibold text-yellow-400">
+            Pendentes de dias anteriores ({pendentes.length})
+          </h2>
+          <ul className="divide-y divide-borda">
+            {pendentes.map((p) => (
+              <Linha key={p.id} p={p} mostrarData abrir={abrir} />
+            ))}
+          </ul>
+        </section>
       )}
 
-      {dia === hoje && preparo.length > 0 && (
-        <Secao titulo="Preparo / lavagem · hoje e amanhã" quantidade={preparo.length}>
-          {preparo.map((a) => (
-            <ItemPreparo key={a.id} ag={a} hoje={hoje} />
-          ))}
-        </Secao>
-      )}
-
-      <Secao titulo={`Retiradas de ${formatarDia(dia)}`} quantidade={abertos.length}>
-        {abertos.length === 0 && <p className="text-sm text-suave">Nenhuma retirada em aberto neste dia.</p>}
-        {abertos.map((a) => (
-          <Cartao key={a.id} ag={a} abrir={(tipo) => setModal({ tipo, ag: a })} />
-        ))}
-      </Secao>
-
-      {fechados.length > 0 && (
-        <Secao titulo="Concluídos / cancelados neste dia" quantidade={fechados.length}>
-          {fechados.map((a) => (
-            <Cartao key={a.id} ag={a} />
-          ))}
-        </Secao>
-      )}
+      {BLOCOS.map((b) => {
+        const lista = programacoes.filter((p) => p.bloco === b.chave);
+        return (
+          <section key={b.chave} className="rounded-2xl border border-borda bg-painel">
+            <h2
+              className="flex justify-between rounded-t-2xl px-4 py-2 font-bold text-black"
+              style={{ backgroundColor: b.cor }}
+            >
+              {b.nome} <span>{lista.filter((p) => p.situacao !== "cancelado").length}</span>
+            </h2>
+            {lista.length > 0 ? (
+              <ul className="divide-y divide-borda">
+                {lista.map((p) => (
+                  <Linha key={p.id} p={p} abrir={abrir} />
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-3 text-sm text-suave">Nenhum carro neste dia.</p>
+            )}
+            {dia >= hoje && <Adicionar bloco={b.chave} dia={dia} veiculos={livresPara(b.chave, veiculos)} />}
+          </section>
+        );
+      })}
 
       {modal && <JanelaAcao modal={modal} hoje={hoje} veiculos={veiculos} fechar={() => setModal(null)} />}
     </>
   );
 }
 
-function Secao({
-  titulo,
-  quantidade,
-  destaque,
-  children,
-}: {
-  titulo: string;
-  quantidade: number;
-  destaque?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <section>
-      <h2 className={`mb-3 text-lg font-semibold ${destaque ? "text-yellow-400" : ""}`}>
-        {titulo} <span className="text-suave">({quantidade})</span>
-      </h2>
-      <div className="space-y-2">{children}</div>
-    </section>
-  );
-}
-
-function Cartao({
-  ag,
+function Linha({
+  p,
   mostrarData,
   abrir,
 }: {
-  ag: Agendamento;
+  p: Programacao;
   mostrarData?: boolean;
-  abrir?: (tipo: NonNullable<Modal>["tipo"]) => void;
-}) {
-  const s = SITUACAO[ag.situacao];
-  const aberto = ag.situacao === "agendado" || ag.situacao === "nao_retirado";
-  const botao = "rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-marca";
-  return (
-    <div className={`rounded-2xl border border-borda bg-painel p-4 ${aberto ? "" : "opacity-70"}`}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="w-14 text-lg font-semibold text-marca">{ag.hora ?? "--:--"}</span>
-        <Link href={`/veiculos/${ag.placa}`} className="text-lg font-bold tracking-wider hover:text-marca">
-          {formatarPlaca(ag.placa)}
-        </Link>
-        <span className="rounded bg-painel-2 px-2 py-0.5 text-xs">{NOME_CATEGORIA[ag.categoria]}</span>
-        {mostrarData && <span className="text-sm text-yellow-400">{formatarDia(ag.data)}</span>}
-        {ag.preparo && (
-          <span
-            className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs ${
-              ag.preparoFeito ? "bg-green-500/15 text-green-400" : "bg-marca/15 text-marca"
-            }`}
-          >
-            <Droplets size={12} /> {ag.preparoFeito ? "Preparo feito" : "Precisa de preparo"}
-          </span>
-        )}
-        <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs ${s.cor}`}>{s.nome}</span>
-      </div>
-      <p className="mt-1 text-sm">
-        <span className="text-suave">Retira:</span> {ag.retira ?? "—"}
-        {ag.observacoes && <span className="text-suave"> · {ag.observacoes}</span>}
-      </p>
-      {ag.historico && (
-        <details className="mt-1 text-xs text-suave">
-          <summary className="cursor-pointer">Histórico</summary>
-          <p className="mt-1 whitespace-pre-line">{ag.historico}</p>
-        </details>
-      )}
-      {aberto && abrir && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            onClick={() => abrir("retirado")}
-            className="rounded-lg bg-marca px-3 py-1.5 text-sm font-semibold text-black hover:bg-marca-forte"
-          >
-            Retirado
-          </button>
-          {ag.situacao === "agendado" && (
-            <button onClick={() => abrir("nao")} className={botao}>
-              Não retirou
-            </button>
-          )}
-          <button onClick={() => abrir("reagendar")} className={botao}>
-            Reagendar
-          </button>
-          <button onClick={() => abrir("trocar")} className={botao}>
-            Trocar carro
-          </button>
-          <button onClick={() => abrir("cancelar")} className={`${botao} text-suave hover:text-perigo`}>
-            Cancelar
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ItemPreparo({ ag, hoje }: { ag: Agendamento; hoje: string }) {
-  const router = useRouter();
-  const [enviando, iniciar] = useTransition();
-  return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-borda bg-painel px-4 py-2.5">
-      <span className="font-bold tracking-wider">{formatarPlaca(ag.placa)}</span>
-      <span className="text-sm text-suave">
-        {ag.data === hoje ? "hoje" : "amanhã"} {ag.hora ?? ""} · {ag.retira ?? ""}
-      </span>
-      <button
-        disabled={enviando}
-        onClick={() =>
-          iniciar(async () => {
-            await marcarPreparo(ag.id, true);
-            router.refresh();
-          })
-        }
-        className="ml-auto rounded-lg border border-green-500/60 px-3 py-1.5 text-sm text-green-400 hover:bg-green-500/10 disabled:opacity-60"
-      >
-        {enviando ? "..." : "Preparo feito"}
-      </button>
-    </div>
-  );
-}
-
-function NovoAgendamento({
-  dia,
-  hoje,
-  veiculos,
-  fechar,
-}: {
-  dia: string;
-  hoje: string;
-  veiculos: Veiculo[];
-  fechar: () => void;
+  abrir: (tipo: Acao, p: Programacao) => void;
 }) {
   const router = useRouter();
   const [enviando, iniciar] = useTransition();
-  const [estadiaId, setEstadiaId] = useState("");
-  const [data, setData] = useState(dia);
-  const [hora, setHora] = useState("");
-  const [retira, setRetira] = useState("");
-  const [preparo, setPreparo] = useState(false);
-  const [observacoes, setObservacoes] = useState("");
+  const [mais, setMais] = useState(false);
   const [erro, setErro] = useState("");
-  const livres = veiculos.filter((v) => !v.agendado);
+  const s = etiqueta(p);
+  const servico = p.tipo === "servico";
+  const botao = "rounded-lg border border-borda px-3 py-1.5 text-sm hover:border-marca";
 
-  function salvar(e: React.FormEvent) {
-    e.preventDefault();
+  function marcar(feito: boolean) {
     setErro("");
     iniciar(async () => {
-      const r = await criarAgendamento({ estadiaId, data, hora, retira, preparo, observacoes });
+      const r = await concluirServico(p.id, feito);
       if (!r.ok) return setErro(r.erro);
-      fechar();
-      router.push(`/programacoes?data=${data}`);
       router.refresh();
     });
   }
 
   return (
-    <form onSubmit={salvar} className="space-y-3 rounded-2xl border border-marca/40 bg-painel p-4">
-      <div className="flex items-center justify-between">
-        <p className="font-semibold">Novo agendamento de retirada</p>
-        <button type="button" aria-label="Fechar" onClick={fechar} className="text-suave hover:text-texto">
-          <X size={20} />
-        </button>
+    <li className={`px-4 py-2.5 ${aberta(p) ? "" : "opacity-70"}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Link href={`/veiculos/${p.placa}`} className="w-24 font-bold tracking-wider hover:text-marca">
+          {formatarPlaca(p.placa)}
+        </Link>
+        <span className="w-28 text-sm">{p.modelo || "—"}</span>
+        <span className="w-20 font-semibold text-marca">{p.horario || "—"}</span>
+        {mostrarData && <span className="text-sm text-yellow-400">{formatarDia(p.data)}</span>}
+        <span className="min-w-32 flex-1 text-sm">
+          {p.retira ?? "—"}
+          {p.observacoes && <span className="text-suave"> · {p.observacoes}</span>}
+        </span>
+        {s && <span className={`rounded-full px-2.5 py-0.5 text-xs ${s.cor}`}>{s.nome}</span>}
+        {aberta(p) && (
+          <span className="flex gap-2">
+            <button
+              onClick={() => (servico ? marcar(true) : abrir("retirado", p))}
+              disabled={enviando}
+              className="rounded-lg border border-green-500/60 px-3 py-1.5 text-sm text-green-400 hover:bg-green-500/10 disabled:opacity-60"
+            >
+              {servico ? "Feito" : "Retirado"}
+            </button>
+            <button aria-label="Mais opções" aria-expanded={mais} onClick={() => setMais(!mais)} className={botao}>
+              <MoreHorizontal size={16} />
+            </button>
+          </span>
+        )}
+        {p.situacao === "feito" && (
+          <button onClick={() => marcar(false)} disabled={enviando} className="text-sm text-suave hover:text-texto">
+            Desfazer
+          </button>
+        )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="sm:col-span-2">
-          <label htmlFor="ag-veiculo" className="mb-1 block text-sm text-suave">
-            Veículo (no pátio) *
-          </label>
-          <CampoPlaca
-            id="ag-veiculo"
-            veiculos={livres}
-            valor={estadiaId}
-            aoEscolher={setEstadiaId}
-            className={`${campo} font-bold tracking-wider`}
-            aviso="Essa placa não está no pátio ou já tem retirada agendada."
-          />
+      {mais && aberta(p) && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button onClick={() => abrir("editar", p)} className={botao}>
+            Editar
+          </button>
+          {!servico && p.situacao === "agendado" && (
+            <button onClick={() => abrir("nao", p)} className={botao}>
+              Não retirou
+            </button>
+          )}
+          <button onClick={() => abrir("reagendar", p)} className={botao}>
+            Mudar o dia
+          </button>
+          <button onClick={() => abrir("trocar", p)} className={botao}>
+            Trocar carro
+          </button>
+          <button onClick={() => abrir("cancelar", p)} className={`${botao} text-perigo`}>
+            Cancelar
+          </button>
         </div>
-        <div>
-          <label htmlFor="ag-data" className="mb-1 block text-sm text-suave">
-            Data *
-          </label>
-          <input id="ag-data" type="date" min={hoje} value={data} onChange={(e) => setData(e.target.value)} className={campo} />
-        </div>
-        <div>
-          <label htmlFor="ag-hora" className="mb-1 block text-sm text-suave">
-            Hora
-          </label>
-          <input id="ag-hora" type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="ag-retira" className="mb-1 block text-sm text-suave">
-            Quem retira
-          </label>
-          <input
-            id="ag-retira"
-            list="quem-retira"
-            value={retira}
-            onChange={(e) => setRetira(e.target.value)}
-            placeholder="Ex.: DRIVER, USECAR, nome da pessoa"
-            className={`${campo} uppercase`}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label htmlFor="ag-obs" className="mb-1 block text-sm text-suave">
-            Observação
-          </label>
-          <input id="ag-obs" value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={campo} />
-        </div>
-      </div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={preparo} onChange={(e) => setPreparo(e.target.checked)} className="h-4 w-4 accent-[#ff6b1a]" />
-        Precisa de preparo / lavagem antes da retirada
-      </label>
+      )}
+      {p.historico && (
+        <details className="mt-1 text-xs text-suave">
+          <summary className="cursor-pointer">Histórico</summary>
+          <p className="mt-1 whitespace-pre-line">{p.historico}</p>
+        </details>
+      )}
       {erro && (
-        <p role="alert" className="text-sm text-perigo">
+        <p role="alert" className="mt-1 text-sm text-perigo">
           {erro}
         </p>
       )}
-      <button
-        disabled={enviando}
-        className="rounded-lg bg-marca px-6 py-2.5 font-semibold text-black hover:bg-marca-forte disabled:opacity-60"
-      >
-        {enviando ? "Agendando..." : "Agendar"}
-      </button>
+    </li>
+  );
+}
+
+// Linha para lançar vários carros em seguida: depois de adicionar, o cursor volta para a placa.
+function Adicionar({ bloco, dia, veiculos }: { bloco: Bloco; dia: string; veiculos: Veiculo[] }) {
+  const router = useRouter();
+  const [enviando, iniciar] = useTransition();
+  const [vez, setVez] = useState(0);
+  const [estadiaId, setEstadiaId] = useState("");
+  const [modelo, setModelo] = useState("");
+  const [horario, setHorario] = useState("");
+  const [retira, setRetira] = useState("");
+  const [erro, setErro] = useState("");
+  const idPlaca = `placa-${bloco}`;
+  const servico = bloco === "SERVICO";
+
+  useEffect(() => {
+    if (vez > 0) document.getElementById(idPlaca)?.focus();
+  }, [vez, idPlaca]);
+
+  function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro("");
+    iniciar(async () => {
+      const r = await criarAgendamento({ estadiaId, data: dia, tipo: servico ? "servico" : "retirada", modelo, horario, retira });
+      if (!r.ok) return setErro(r.erro);
+      setEstadiaId("");
+      setModelo("");
+      setHorario("");
+      setVez((n) => n + 1); // limpa a placa; quem retira/serviço fica para o próximo carro
+      router.refresh();
+    });
+  }
+
+  return (
+    <form onSubmit={salvar} className="border-t border-borda p-3">
+      <div className="grid grid-cols-2 items-start gap-2 sm:grid-cols-[10.5rem_8rem_7rem_1fr_auto]">
+        <CampoPlaca
+          key={vez}
+          id={idPlaca}
+          veiculos={veiculos}
+          valor={estadiaId}
+          aoEscolher={(id) => {
+            setEstadiaId(id);
+            setModelo(veiculos.find((v) => v.estadiaId === id)?.modelo ?? "");
+          }}
+          className={`${campo} font-bold tracking-wider`}
+          aviso={AVISO_PLACA[bloco]}
+        />
+        <input
+          aria-label="Modelo"
+          placeholder="Modelo"
+          value={modelo}
+          onChange={(e) => setModelo(e.target.value)}
+          maxLength={40}
+          className={`${campo} uppercase`}
+        />
+        <input
+          aria-label="Horário"
+          placeholder="Horário"
+          title="Uma hora (10:30) ou um texto (BOLSÃO)"
+          value={horario}
+          onChange={(e) => setHorario(e.target.value)}
+          maxLength={20}
+          className={`${campo} uppercase`}
+        />
+        <input
+          aria-label={servico ? "Serviço" : "Quem retira"}
+          placeholder={servico ? "Serviço (ex.: lavagem completa)" : "Quem retira"}
+          list={servico ? "servicos" : "quem-retira"}
+          value={retira}
+          onChange={(e) => setRetira(e.target.value)}
+          maxLength={80}
+          className={`${campo} uppercase`}
+        />
+        <button
+          disabled={enviando || !estadiaId}
+          className="col-span-2 inline-flex items-center justify-center gap-1 rounded-lg bg-marca px-4 py-2 font-semibold text-black hover:bg-marca-forte disabled:opacity-50 sm:col-span-1"
+        >
+          <Plus size={18} /> {enviando ? "..." : "Adicionar"}
+        </button>
+      </div>
+      {erro && (
+        <p role="alert" className="mt-2 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
     </form>
   );
 }
 
+const TITULOS: Record<Acao, string> = {
+  retirado: "Confirmar retirada (registra a saída do pátio)",
+  editar: "Editar",
+  nao: "Não retirou",
+  reagendar: "Mudar o dia",
+  trocar: "Trocar o carro",
+  cancelar: "Cancelar programação",
+};
+
 function JanelaAcao({
-  modal: { tipo, ag },
+  modal: { tipo, p },
   hoje,
   veiculos,
   fechar,
 }: {
-  modal: NonNullable<Modal>;
+  modal: Modal;
   hoje: string;
   veiculos: Veiculo[];
   fechar: () => void;
@@ -362,28 +339,24 @@ function JanelaAcao({
   const [motivo, setMotivo] = useState("");
   const [saida, setSaida] = useState(agoraParaInput());
   const [como, setComo] = useState("RETIRADA AGENDADA");
-  const [condutor, setCondutor] = useState(ag.retira ?? "");
-  const [novaData, setNovaData] = useState(ag.data < hoje ? hoje : ag.data);
-  const [novaHora, setNovaHora] = useState(ag.hora ?? "");
+  const [condutor, setCondutor] = useState(p.retira ?? "");
+  const [novaData, setNovaData] = useState(p.data < hoje ? hoje : p.data);
+  const [horario, setHorario] = useState(p.horario);
+  const [modelo, setModelo] = useState(p.modelo);
+  const [retira, setRetira] = useState(p.retira ?? "");
   const [novoVeiculo, setNovoVeiculo] = useState("");
-
-  const titulos = {
-    retirado: "Confirmar retirada (registra a saída do pátio)",
-    nao: "Não retirou",
-    reagendar: "Reagendar",
-    trocar: "Trocar o carro deste agendamento",
-    cancelar: "Cancelar agendamento",
-  };
+  const pedeMotivo = tipo !== "retirado" && tipo !== "editar";
 
   function confirmar() {
     setErro("");
     iniciar(async () => {
       let r: Resultado;
-      if (tipo === "retirado") r = await confirmarRetirada(ag.id, { saida, como, condutor });
-      else if (tipo === "nao") r = await naoRetirou(ag.id, motivo);
-      else if (tipo === "reagendar") r = await reagendar(ag.id, novaData, novaHora, motivo);
-      else if (tipo === "trocar") r = await trocarVeiculo(ag.id, novoVeiculo, motivo);
-      else r = await cancelarAgendamento(ag.id, motivo);
+      if (tipo === "retirado") r = await confirmarRetirada(p.id, { saida, como, condutor });
+      else if (tipo === "editar") r = await editarAgendamento(p.id, { modelo, horario, retira });
+      else if (tipo === "nao") r = await naoRetirou(p.id, motivo);
+      else if (tipo === "reagendar") r = await reagendar(p.id, novaData, horario, motivo);
+      else if (tipo === "trocar") r = await trocarVeiculo(p.id, novoVeiculo, motivo);
+      else r = await cancelarAgendamento(p.id, motivo);
       if (!r.ok) return setErro(r.erro);
       fechar();
       router.refresh();
@@ -398,9 +371,9 @@ function JanelaAcao({
       <div className="max-h-[92vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl border border-borda bg-painel p-5 sm:rounded-2xl">
         <div className="flex items-start justify-between">
           <div>
-            <p className="font-semibold">{titulos[tipo]}</p>
+            <p className="font-semibold">{TITULOS[tipo]}</p>
             <p className="text-sm text-suave">
-              {formatarPlaca(ag.placa)} · {formatarDia(ag.data)} {ag.hora ?? ""} · {ag.retira ?? ""}
+              {[formatarPlaca(p.placa), p.modelo, formatarDia(p.data), p.horario, p.retira].filter(Boolean).join(" · ")}
             </p>
           </div>
           <button aria-label="Fechar" onClick={fechar} className="text-suave hover:text-texto">
@@ -410,11 +383,6 @@ function JanelaAcao({
 
         {tipo === "retirado" && (
           <>
-            {ag.preparo && !ag.preparoFeito && (
-              <p className="flex gap-2 rounded-lg border border-marca/40 bg-marca/10 p-2 text-sm text-marca">
-                <AlertTriangle size={16} className="mt-0.5 shrink-0" /> O preparo/lavagem não foi marcado como feito.
-              </p>
-            )}
             <Campo rotulo="Data e hora da saída *">
               <input type="datetime-local" value={saida} onChange={(e) => setSaida(e.target.value)} className={campo} />
             </Campo>
@@ -427,30 +395,40 @@ function JanelaAcao({
           </>
         )}
 
+        {tipo === "editar" && (
+          <Campo rotulo="Modelo">
+            <input value={modelo} onChange={(e) => setModelo(e.target.value)} maxLength={40} className={`${campo} uppercase`} />
+          </Campo>
+        )}
         {tipo === "reagendar" && (
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Nova data *">
-              <input type="date" min={hoje} value={novaData} onChange={(e) => setNovaData(e.target.value)} className={campo} />
-            </Campo>
-            <Campo rotulo="Nova hora">
-              <input type="time" value={novaHora} onChange={(e) => setNovaHora(e.target.value)} className={campo} />
-            </Campo>
-          </div>
+          <Campo rotulo="Nova data *">
+            <input type="date" min={hoje} value={novaData} onChange={(e) => setNovaData(e.target.value)} className={campo} />
+          </Campo>
+        )}
+        {(tipo === "editar" || tipo === "reagendar") && (
+          <Campo rotulo="Horário (ou texto, como BOLSÃO)">
+            <input value={horario} onChange={(e) => setHorario(e.target.value)} maxLength={20} className={`${campo} uppercase`} />
+          </Campo>
+        )}
+        {tipo === "editar" && (
+          <Campo rotulo={p.tipo === "servico" ? "Serviço" : "Quem retira"}>
+            <input value={retira} onChange={(e) => setRetira(e.target.value)} maxLength={80} className={`${campo} uppercase`} />
+          </Campo>
         )}
 
         {tipo === "trocar" && (
           <Campo rotulo="Novo veículo (no pátio) *">
             <CampoPlaca
-              veiculos={veiculos.filter((v) => !v.agendado && v.estadiaId !== ag.estadiaId)}
+              veiculos={livresPara(p.bloco, veiculos).filter((v) => v.estadiaId !== p.estadiaId)}
               valor={novoVeiculo}
               aoEscolher={setNovoVeiculo}
               className={`${campo} font-bold tracking-wider`}
-              aviso="Essa placa não está no pátio ou já tem retirada agendada."
+              aviso={AVISO_PLACA[p.bloco]}
             />
           </Campo>
         )}
 
-        {tipo !== "retirado" && (
+        {pedeMotivo && (
           <Campo rotulo={tipo === "nao" ? "Motivo (opcional)" : "Motivo *"}>
             <input value={motivo} onChange={(e) => setMotivo(e.target.value)} className={campo} />
           </Campo>

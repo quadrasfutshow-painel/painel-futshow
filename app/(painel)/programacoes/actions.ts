@@ -5,6 +5,7 @@ import { podeUsarAlguma } from "@/lib/acesso";
 import { revalidatePath } from "next/cache";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { dataSP, formatarDia } from "@/lib/datas";
+import { lerHorario, mostrarHorario, type TipoProgramacao } from "@/lib/programacao";
 import type { Resultado } from "@/lib/tipos";
 import { registrarSaida, type DadosSaida } from "../veiculos/actions";
 
@@ -24,9 +25,21 @@ function atualizarTelas() {
 }
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
-const texto = (v: string) => v.trim() || null;
-const quando = (data: string, hora: string | null) => `${formatarDia(data)}${hora ? ` às ${hora.slice(0, 5)}` : ""}`;
+const texto = (v: string) => v.trim().toUpperCase().slice(0, 80) || null;
+const quando = (data: string, horario: string) => `${formatarDia(data)}${horario ? ` ${horario}` : ""}`;
+
+// O modelo fica no cadastro da placa: digitou uma vez, aparece sempre.
+async function salvarModelo(
+  supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
+  estadiaId: string,
+  modelo: string,
+): Promise<void> {
+  const novo = texto(modelo)?.slice(0, 40);
+  if (!novo) return;
+  const { data } = await supabase.from("estadias").select("veiculos(id, modelo)").eq("id", estadiaId).maybeSingle();
+  const v = data?.veiculos as unknown as { id: string; modelo: string | null } | null;
+  if (v && v.modelo !== novo) await supabase.from("veiculos").update({ modelo: novo }).eq("id", v.id);
+}
 
 // Acrescenta uma linha ao histórico do agendamento: "28/11/2026 · fulano: texto".
 async function anotar(
@@ -42,18 +55,19 @@ async function anotar(
 export type DadosAgendamento = {
   estadiaId: string;
   data: string;
-  hora: string; // "" = sem hora marcada
-  retira: string;
-  preparo: boolean;
-  observacoes: string;
+  tipo: TipoProgramacao;
+  modelo: string;
+  horario: string; // hora ou texto livre ("BOLSÃO"); "" = sem horário
+  retira: string; // quem retira, ou o serviço a fazer
 };
 
 export async function criarAgendamento(dados: DadosAgendamento): Promise<Resultado> {
   if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!dados.estadiaId) return { ok: false, erro: "Escolha o veículo." };
   if (!DATA.test(dados.data)) return { ok: false, erro: "Data inválida." };
-  if (dados.hora && !HORA.test(dados.hora)) return { ok: false, erro: "Hora inválida." };
   if (dados.data < dataSP()) return { ok: false, erro: "A data não pode ser no passado." };
+  const tipo: TipoProgramacao = dados.tipo === "servico" ? "servico" : "retirada";
+  if (tipo === "servico" && !dados.retira.trim()) return { ok: false, erro: "Informe o serviço." };
 
   const { supabase, usuarioId } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
@@ -61,15 +75,59 @@ export async function criarAgendamento(dados: DadosAgendamento): Promise<Resulta
   const { error } = await supabase.from("agendamentos").insert({
     estadia_id: dados.estadiaId,
     data: dados.data,
-    hora: dados.hora || null,
-    retira: texto(dados.retira.toUpperCase()),
-    preparo: dados.preparo,
-    observacoes: texto(dados.observacoes),
+    tipo,
+    ...lerHorario(dados.horario),
+    retira: texto(dados.retira),
   });
   if (error) {
-    if (error.code === "23505") return { ok: false, erro: "Este carro já tem uma retirada agendada. Reagende a existente." };
-    return { ok: false, erro: "Não foi possível agendar. O script do banco das Programações foi rodado?" };
+    if (error.code === "23505") return { ok: false, erro: "Este carro já está programado. Use Mudar o dia na programação dele." };
+    return { ok: false, erro: "Não foi possível adicionar. Tente novamente." };
   }
+  await salvarModelo(supabase, dados.estadiaId, dados.modelo);
+  atualizarTelas();
+  return { ok: true, dados: undefined };
+}
+
+// Corrige modelo, horário e quem retira/serviço (sem mudar o dia nem o carro).
+export async function editarAgendamento(
+  id: string,
+  dados: { modelo: string; horario: string; retira: string },
+): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
+  const { supabase, usuarioId } = await usuarioAtual();
+  if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
+  const { data, error } = await supabase
+    .from("agendamentos")
+    .update({ ...lerHorario(dados.horario), retira: texto(dados.retira) })
+    .eq("id", id)
+    .in("situacao", ["agendado", "nao_retirado"])
+    .select("estadia_id")
+    .maybeSingle();
+  if (error || !data) return { ok: false, erro: "Não foi possível salvar." };
+  await salvarModelo(supabase, data.estadia_id as string, dados.modelo);
+  atualizarTelas();
+  return { ok: true, dados: undefined };
+}
+
+// Serviço/preparação concluído (ou desfeito, se marcou sem querer).
+export async function concluirServico(id: string, feito: boolean): Promise<Resultado> {
+  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
+  const { supabase, usuarioId } = await usuarioAtual();
+  if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
+  const { data, error } = await supabase
+    .from("agendamentos")
+    .update(
+      feito
+        ? { situacao: "feito", preparo_feito_em: new Date().toISOString(), preparo_feito_por: usuarioId }
+        : { situacao: "agendado", preparo_feito_em: null, preparo_feito_por: null },
+    )
+    .eq("id", id)
+    .eq("tipo", "servico")
+    .eq("situacao", feito ? "agendado" : "feito")
+    .select("id")
+    .maybeSingle();
+  if (error?.code === "23505") return { ok: false, erro: "Este carro já tem outro serviço programado." };
+  if (error || !data) return { ok: false, erro: "Não foi possível atualizar o serviço." };
   atualizarTelas();
   return { ok: true, dados: undefined };
 }
@@ -110,27 +168,24 @@ export async function naoRetirou(id: string, motivo: string): Promise<Resultado>
   return { ok: true, dados: undefined };
 }
 
-export async function reagendar(id: string, novaData: string, novaHora: string, motivo: string): Promise<Resultado> {
+export async function reagendar(id: string, novaData: string, novoHorario: string, motivo: string): Promise<Resultado> {
   if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
   if (!DATA.test(novaData)) return { ok: false, erro: "Data inválida." };
-  if (novaHora && !HORA.test(novaHora)) return { ok: false, erro: "Hora inválida." };
   if (novaData < dataSP()) return { ok: false, erro: "A nova data não pode ser no passado." };
   if (!motivo.trim()) return { ok: false, erro: "Informe o motivo." };
 
   const { supabase, usuarioId, email } = await usuarioAtual();
   if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
-  const { data: atual } = await supabase.from("agendamentos").select("data, hora").eq("id", id).maybeSingle();
+  const { data: atual } = await supabase.from("agendamentos").select("data, hora, hora_texto").eq("id", id).maybeSingle();
   if (!atual) return { ok: false, erro: "Agendamento não encontrado." };
 
-  const historico = await anotar(
-    supabase,
-    id,
-    email,
-    `reagendado de ${quando(atual.data as string, atual.hora as string | null)} para ${quando(novaData, novaHora || null)} (${motivo.trim()})`,
-  );
+  const novo = lerHorario(novoHorario);
+  const antes = quando(atual.data as string, mostrarHorario(atual.hora as string | null, atual.hora_texto as string | null));
+  const depois = quando(novaData, mostrarHorario(novo.hora, novo.hora_texto));
+  const historico = await anotar(supabase, id, email, `reagendado de ${antes} para ${depois} (${motivo.trim()})`);
   const { data, error } = await supabase
     .from("agendamentos")
-    .update({ data: novaData, hora: novaHora || null, situacao: "agendado", historico })
+    .update({ data: novaData, ...novo, situacao: "agendado", historico })
     .eq("id", id)
     .in("situacao", ["agendado", "nao_retirado"])
     .select("id")
@@ -160,12 +215,12 @@ export async function trocarVeiculo(id: string, novaEstadiaId: string, motivo: s
   const historico = await anotar(supabase, id, email, `placa trocada de ${placaAntiga} para ${placaNova} (${motivo.trim()})`);
   const { data, error } = await supabase
     .from("agendamentos")
-    .update({ estadia_id: novaEstadiaId, historico, preparo_feito_em: null, preparo_feito_por: null })
+    .update({ estadia_id: novaEstadiaId, historico })
     .eq("id", id)
     .in("situacao", ["agendado", "nao_retirado"])
     .select("id")
     .maybeSingle();
-  if (error?.code === "23505") return { ok: false, erro: `${placaNova} já tem outra retirada agendada.` };
+  if (error?.code === "23505") return { ok: false, erro: `${placaNova} já está programado.` };
   if (error || !data) return { ok: false, erro: "Não foi possível trocar o veículo." };
   atualizarTelas();
   return { ok: true, dados: undefined };
@@ -185,19 +240,6 @@ export async function cancelarAgendamento(id: string, motivo: string): Promise<R
     .select("id")
     .maybeSingle();
   if (error || !data) return { ok: false, erro: "Não foi possível cancelar." };
-  atualizarTelas();
-  return { ok: true, dados: undefined };
-}
-
-export async function marcarPreparo(id: string, feito: boolean): Promise<Resultado> {
-  if (!(await podeUsarAlguma(["programacoes"]))) return { ok: false, erro: "Sem permissão para esta ação." };
-  const { supabase, usuarioId } = await usuarioAtual();
-  if (!usuarioId) return { ok: false, erro: "Sessão expirada. Entre novamente." };
-  const { error } = await supabase
-    .from("agendamentos")
-    .update(feito ? { preparo_feito_em: new Date().toISOString(), preparo_feito_por: usuarioId } : { preparo_feito_em: null, preparo_feito_por: null })
-    .eq("id", id);
-  if (error) return { ok: false, erro: "Não foi possível atualizar o preparo." };
   atualizarTelas();
   return { ok: true, dados: undefined };
 }

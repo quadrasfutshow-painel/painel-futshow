@@ -300,6 +300,18 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
     (`inventario/testar-nota.txt`), porque a exportação está bloqueada e ninguém tem a senha do .pfx. O A1 vale até 27/05/2027.
   - Para emitir pelo site falta a senha do .pfx (alguém o instalou em 30/11/2026) ou um A1 novo.
   - Falta para emitir de verdade: numeração própria do RPS, gravar nº e código de verificação, permissão por usuário, cancelamento.
+  - 08/12/2026: certificado A1 no Vercel; o teste pelo servidor foi aceito (só o alerta 1651).
+
+- **Emissão real da NFS-e (08/12/2026):** em Orçamento → Nota fiscal, só o administrador: "Emitir nota fiscal" (com confirmação),
+  "Conferir na Prefeitura" e "Cancelar esta nota". Tabela `notas_servico` (migração `20261208000000_notas_servico.sql`).
+  - **Chave:** só emite com a variável do Vercel `NFSE_EMISSAO` = `ligada` (apagar a variável e fazer Redeploy desliga).
+  - RPS série **PNL**, numerado pelo banco (`notas_servico_rps_seq`). **Nunca reaproveitar um número**: a Prefeitura troca a
+    nota de um RPS reenviado com outros dados (alerta 217). O backup nunca faz a sequência voltar.
+  - Uma nota ativa por orçamento; não emite se o orçamento já tem número de nota anotado (pode ter saído pelo site).
+  - Sem resposta da Prefeitura, fica "Sem confirmação" até alguém clicar em "Conferir na Prefeitura" (consulta pelo RPS).
+  - **Rodar o SQL antes de publicar** (o backup lê a tabela). Rodar `travas_por_usuario` de novo apaga as regras desta
+    tabela: rodar esta migração depois dela.
+  - Pedidos conferidos com os XSD oficiais; a 1ª emissão real ainda não foi feita (falta confirmar o link "Ver a nota").
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.
   Excluir é só do administrador e não vale para orçamento pago ou com nota fiscal (regra no banco: função `excluir_orcamento`).

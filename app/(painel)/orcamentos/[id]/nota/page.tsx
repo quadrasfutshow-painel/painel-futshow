@@ -20,10 +20,11 @@ import { formatarPlaca } from "@/lib/placa";
 import { NOME_CLIENTE } from "@/lib/tipos";
 import { BotaoCopiar, FormNota } from "./form-nota";
 import { TesteEmissao } from "./teste-emissao";
+import { EmissaoNota, type NotaRegistrada } from "./emissao-nota";
 import { AvisoCertificado } from "../../../situacao-certificado";
-import { situacaoCertificado } from "@/lib/nfse-servidor";
+import { emissaoLigada, situacaoCertificado } from "@/lib/nfse-servidor";
 
-export const maxDuration = 60; // o teste na Prefeitura pode demorar
+export const maxDuration = 60; // a Prefeitura pode demorar (teste, emissão, consulta e cancelamento)
 
 const pct = (v: number) => `${String(v).replace(".", ",")}%`;
 const valorCopia = (v: number) => v.toFixed(2).replace(".", ",");
@@ -48,8 +49,27 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
   const sugestaoTomador = lerPessoa(anteriores?.[0]?.tomador);
   const sugestaoDestinatario = lerPessoa(anteriores?.find((a) => a.destinatario)?.destinatario);
 
-  // Só o administrador vê o certificado e o teste de emissão.
+  // Só o administrador vê o certificado, a emissão e o teste.
   const certificado = acesso.admin ? situacaoCertificado() : null;
+  const { data: registros } = acesso.admin
+    ? await supabase
+        .from("notas_servico")
+        .select("id, serie, numero_rps, situacao, numero_nfe, codigo_verificacao, mensagens, criado_em, emitida_em, cancelada_em")
+        .eq("orcamento_id", o.id)
+        .order("criado_em", { ascending: false })
+    : { data: [] };
+  const notas: NotaRegistrada[] = (registros ?? []).map((n) => ({
+    id: n.id as string,
+    serie: n.serie as string,
+    numeroRps: Number(n.numero_rps),
+    situacao: n.situacao as NotaRegistrada["situacao"],
+    numeroNfe: n.numero_nfe == null ? null : Number(n.numero_nfe),
+    codigoVerificacao: (n.codigo_verificacao as string | null) ?? null,
+    mensagens: Array.isArray(n.mensagens) ? (n.mensagens as NotaRegistrada["mensagens"]) : [],
+    criadoEm: n.criado_em as string,
+    emitidaEm: (n.emitida_em as string | null) ?? null,
+    canceladaEm: (n.cancelada_em as string | null) ?? null,
+  }));
   const codigo = codigos.find((c) => c.codigo === o.codigoServico);
   const impostos = calcularImpostos(o.total, fiscal);
   const discriminacao = montarDiscriminacao(o, fiscal, formatoDoCliente(o.cliente));
@@ -152,6 +172,23 @@ export default async function NotaDoOrcamento({ params }: PageProps<"/orcamentos
           <pre className="whitespace-pre-wrap rounded-lg bg-fundo p-3 font-mono text-sm">{discriminacao}</pre>
         </div>
       </section>
+
+      {certificado && (
+        <section className="space-y-3 rounded-2xl border border-borda bg-painel p-4 sm:p-5">
+          <h2 className="font-semibold">Emitir nota fiscal</h2>
+          <EmissaoNota
+            id={o.id}
+            ligada={emissaoLigada()}
+            liberado={certificado.estado === "ok" && certificado.dias >= 0 && faltas.length === 0}
+            notas={notas}
+            ccm={fiscal.prestadorInscricaoMunicipal}
+            tomador={o.tomador?.razao ?? ""}
+            valor={o.total}
+            notaAnotada={o.notaFiscal?.trim() || null}
+          />
+          {faltas.length > 0 && <p className="text-xs text-suave">Preencha o que falta na prévia para liberar a emissão.</p>}
+        </section>
+      )}
 
       {certificado && (
         <section className="space-y-3 rounded-2xl border border-borda bg-painel p-4 sm:p-5">

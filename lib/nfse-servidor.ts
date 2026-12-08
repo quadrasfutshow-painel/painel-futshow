@@ -1,16 +1,31 @@
 import "server-only";
 import { request } from "node:https";
 import { ErroCertificado, abrirCertificado, type Certificado } from "@/lib/certificado";
-import { acharOperacao, envelopeSoap, lerRetorno, montarPedidoLote, type DadosRps, type RetornoLote } from "@/lib/nfse";
+import {
+  acharOperacao,
+  envelopeSoap,
+  lerRetorno,
+  montarPedidoCancelamento,
+  montarPedidoConsulta,
+  montarPedidoEnvio,
+  montarPedidoLote,
+  type DadosRps,
+  type RetornoLote,
+} from "@/lib/nfse";
 import type { ConfigFiscal } from "@/lib/fiscal";
 
 // Certificado A1 da empresa: fica só nas variáveis do servidor (Vercel), nunca no código, no banco ou no navegador.
 //   NFSE_CERTIFICADO       = arquivo .pfx convertido em texto (base64)
 //   NFSE_CERTIFICADO_SENHA = senha do arquivo
+// Emissão e cancelamento de verdade só funcionam com NFSE_EMISSAO = ligada (chave ligada no Vercel
+// depois da autorização do dono). Sem ela, o painel só testa e consulta.
 const SERVICO = "https://nfews.prefeitura.sp.gov.br/lotenfe.asmx";
 
-// Por enquanto o painel SÓ usa a operação de teste da Prefeitura, que faz todas as conferências e não gera nota.
-const OPERACAO = "TesteEnvioLoteRPS";
+export const SERIE_PAINEL = "PNL"; // série dos RPS emitidos pelo painel (a numeração é do banco: notas_servico_rps_seq)
+
+export function emissaoLigada(): boolean {
+  return process.env.NFSE_EMISSAO === "ligada";
+}
 
 export type SituacaoCertificado =
   | { estado: "ausente" }
@@ -67,10 +82,18 @@ function chamar(c: Certificado, caminho: string, corpo?: string, tipo?: string):
   });
 }
 
-export type ResultadoTeste = { ok: true; retorno: RetornoLote } | { ok: false; erro: string };
+/**
+ * Resultado de um pedido à Prefeitura.
+ * semResposta = o pedido saiu, mas a resposta não chegou ou veio ilegível: não dá para saber se a Prefeitura fez ou não.
+ */
+export type ResultadoPrefeitura = { ok: true; retorno: RetornoLote } | { ok: false; erro: string; semResposta?: boolean };
+/** Mantido para a tela de teste. */
+export type ResultadoTeste = ResultadoPrefeitura;
 
-/** Envia as notas para a operação de TESTE da Prefeitura. Nenhuma nota é gerada. */
-export async function testarEnvio(lista: DadosRps[], fiscal: ConfigFiscal): Promise<ResultadoTeste> {
+/** Conexão pronta (certificado conferido e operação encontrada). Nada foi enviado ainda. */
+export type Conexao = { certificado: Certificado; operacao: string; acao: string };
+
+export async function conectar(operacao: string, fiscal: ConfigFiscal): Promise<{ ok: true; conexao: Conexao } | { ok: false; erro: string }> {
   let c: Certificado | null;
   try {
     c = carregar();
@@ -85,20 +108,61 @@ export async function testarEnvio(lista: DadosRps[], fiscal: ConfigFiscal): Prom
   if (c.documento.slice(0, 8) !== fiscal.prestadorDocumento.slice(0, 8)) {
     return { ok: false, erro: "O certificado cadastrado não é da empresa que emite a nota." };
   }
+  if (!fiscal.prestadorInscricaoMunicipal) return { ok: false, erro: "Falta a inscrição municipal (CCM) em Configurações." };
 
   try {
     const descricao = await chamar(c, "?WSDL");
     if (descricao.status === 403) return { ok: false, erro: "A Prefeitura não aceitou o certificado (acesso negado)." };
-    const acao = acharOperacao(descricao.texto, OPERACAO);
-    if (descricao.status !== 200 || !acao) return { ok: false, erro: "A Prefeitura não informou como usar o serviço de teste. Tente mais tarde." };
-
-    const mensagem = montarPedidoLote(lista, fiscal, c);
-    const r = await chamar(c, "", envelopeSoap(OPERACAO, mensagem), `application/soap+xml; charset=utf-8; action="${acao}"`);
-    const retorno = lerRetorno(r.texto);
-    if (!retorno) return { ok: false, erro: `A Prefeitura respondeu de um jeito inesperado (código ${r.status}).` };
-    return { ok: true, retorno };
+    const acao = acharOperacao(descricao.texto, operacao);
+    if (descricao.status !== 200 || !acao) return { ok: false, erro: "A Prefeitura não informou como usar o serviço. Tente mais tarde." };
+    return { ok: true, conexao: { certificado: c, operacao, acao } };
   } catch (e) {
-    console.error("NFS-e (teste): falha de comunicação:", (e as NodeJS.ErrnoException)?.code ?? "sem código");
+    console.error("NFS-e: falha ao conectar:", (e as NodeJS.ErrnoException)?.code ?? "sem código");
     return { ok: false, erro: "Não foi possível falar com a Prefeitura. Tente de novo em alguns minutos." };
   }
+}
+
+async function mandar(cx: Conexao, mensagem: string): Promise<ResultadoPrefeitura> {
+  try {
+    const r = await chamar(
+      cx.certificado,
+      "",
+      envelopeSoap(cx.operacao, mensagem),
+      `application/soap+xml; charset=utf-8; action="${cx.acao}"`,
+    );
+    const retorno = lerRetorno(r.texto);
+    if (!retorno) return { ok: false, semResposta: true, erro: `A Prefeitura respondeu de um jeito inesperado (código ${r.status}).` };
+    return { ok: true, retorno };
+  } catch (e) {
+    console.error(`NFS-e (${cx.operacao}): falha de comunicação:`, (e as NodeJS.ErrnoException)?.code ?? "sem código");
+    return { ok: false, semResposta: true, erro: "A resposta da Prefeitura não chegou." };
+  }
+}
+
+/** Envia as notas para a operação de TESTE da Prefeitura. Nenhuma nota é gerada. */
+export async function testarEnvio(lista: DadosRps[], fiscal: ConfigFiscal): Promise<ResultadoPrefeitura> {
+  const cx = await conectar("TesteEnvioLoteRPS", fiscal);
+  if (!cx.ok) return cx;
+  return mandar(cx.conexao, montarPedidoLote(lista, fiscal, cx.conexao.certificado));
+}
+
+/** Emissão DE VERDADE de um RPS (gera NFS-e). Use conectar("EnvioRPS") antes de reservar o número do RPS. */
+export async function enviarRps(cx: Conexao, dados: DadosRps, fiscal: ConfigFiscal): Promise<ResultadoPrefeitura> {
+  if (!emissaoLigada()) return { ok: false, erro: "A emissão automática está desligada." };
+  return mandar(cx, montarPedidoEnvio(dados, fiscal, cx.certificado));
+}
+
+/** Cancelamento DE VERDADE de uma NFS-e. */
+export async function cancelarNfse(numeroNfe: number, fiscal: ConfigFiscal): Promise<ResultadoPrefeitura> {
+  if (!emissaoLigada()) return { ok: false, erro: "A emissão automática está desligada." };
+  const cx = await conectar("CancelamentoNFe", fiscal);
+  if (!cx.ok) return cx;
+  return mandar(cx.conexao, montarPedidoCancelamento(numeroNfe, fiscal, cx.conexao.certificado));
+}
+
+/** Consulta a NFS-e gerada por um RPS. Só lê. */
+export async function consultarRps(serie: string, numeroRps: number, fiscal: ConfigFiscal): Promise<ResultadoPrefeitura> {
+  const cx = await conectar("ConsultaNFe", fiscal);
+  if (!cx.ok) return cx;
+  return mandar(cx.conexao, montarPedidoConsulta(serie, numeroRps, fiscal, cx.conexao.certificado));
 }

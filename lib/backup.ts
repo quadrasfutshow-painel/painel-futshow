@@ -12,6 +12,7 @@ export const TABELAS_BACKUP: [tabela: string, chave: string][] = [
   ["agendamentos", "id"],
   ["orcamentos", "id"],
   ["orcamento_itens", "id"],
+  ["notas_servico", "id"],
   ["fechamentos", "id"],
   ["fechamento_itens", "id"],
   ["auditoria", "id"],
@@ -41,6 +42,8 @@ export function backupParaSQL(b: Backup): string {
   partes.push(
     "select setval(pg_get_serial_sequence('public.auditoria', 'id'), greatest((select max(id) from public.auditoria), 1));",
     "select setval('public.orcamentos_numero_seq', greatest((select max(numero) from public.orcamentos), 1));",
+    // O número do RPS NUNCA pode voltar para trás: a Prefeitura troca a nota de um RPS reenviado com outros dados.
+    "select setval('public.notas_servico_rps_seq', greatest((select max(numero_rps) from public.notas_servico), (select last_value from public.notas_servico_rps_seq), 1));",
     "commit;",
     "select 'backup restaurado' as resultado;",
   );

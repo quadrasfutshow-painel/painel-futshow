@@ -5,7 +5,17 @@ import { createHash, createVerify } from "node:crypto";
 import forge from "node-forge";
 import { FISCAL_PADRAO, PESSOA_VAZIA } from "../lib/fiscal.ts";
 import { abrirCertificado } from "../lib/certificado.ts";
-import { acharOperacao, cadeiaAssinatura, discriminacaoParaEnvio, lerRetorno, montarPedidoLote } from "../lib/nfse.ts";
+import {
+  acharOperacao,
+  cadeiaAssinatura,
+  cadeiaCancelamento,
+  discriminacaoParaEnvio,
+  lerRetorno,
+  montarPedidoCancelamento,
+  montarPedidoConsulta,
+  montarPedidoEnvio,
+  montarPedidoLote,
+} from "../lib/nfse.ts";
 
 export function pfxFicticio(senha) {
   const par = forge.pki.rsa.generateKeyPair(2048);
@@ -102,6 +112,7 @@ test("Resposta da Prefeitura e descrição do serviço", () => {
     sucesso: false,
     erros: [{ codigo: "1206", descricao: "Assinatura Digital do RPS incorreta." }],
     alertas: [{ codigo: "208", descricao: "Alíquota difere" }],
+    nfse: null,
   });
   assert.equal(lerRetorno("<html>erro</html>"), null);
 
@@ -109,4 +120,71 @@ test("Resposta da Prefeitura e descrição do serviço", () => {
   const wsdl = `<wsdl:portType><wsdl:operation name="TesteEnvioLoteRPS"><wsdl:input/></wsdl:operation></wsdl:portType>${op("EnvioLoteRPS", "real")}${op("TesteEnvioLoteRPS", "teste")}`;
   assert.equal(acharOperacao(wsdl, "TesteEnvioLoteRPS"), "teste");
   assert.equal(acharOperacao(wsdl, "NaoExiste"), null);
+});
+
+const confereCom = (c) => (texto, assinatura) => createVerify("RSA-SHA1").update(texto, "utf8").verify(c.certificadoPem, assinatura, "base64");
+/** Confere o resumo e a assinatura da mensagem inteira. */
+function mensagemAssinada(xml, c) {
+  const semAssinatura = xml.replace(/<Signature [\s\S]*<\/Signature>/, "");
+  assert.equal(/<DigestValue>([^<]+)</.exec(xml)[1], createHash("sha1").update(semAssinatura, "utf8").digest("base64"));
+  const info = /<SignedInfo>([\s\S]*)<\/SignedInfo>/.exec(xml)[1];
+  assert.ok(confereCom(c)(`<SignedInfo xmlns="http://www.w3.org/2000/09/xmldsig#">${info}</SignedInfo>`, /<SignatureValue>([^<]+)</.exec(xml)[1]));
+}
+
+test("Envio de UM RPS (emissão de verdade): cabeçalho, RPS e assinaturas", () => {
+  const c = abrirCertificado(pfx, "segredo");
+  const xml = montarPedidoEnvio({ ...RPS, serie: "PNL", numero: 1 }, FISCAL, c);
+  mensagemAssinada(xml, c);
+  assert.ok(
+    xml.startsWith(
+      '<PedidoEnvioRPS xmlns="http://www.prefeitura.sp.gov.br/nfe"><Cabecalho xmlns="" Versao="2"><CPFCNPJRemetente><CNPJ>28771680000166</CNPJ></CPFCNPJRemetente></Cabecalho><RPS xmlns="">',
+    ),
+  );
+  assert.ok(xml.includes("<ChaveRPS><InscricaoPrestador>58173714</InscricaoPrestador><SerieRPS>PNL</SerieRPS><NumeroRPS>1</NumeroRPS></ChaveRPS>"));
+  assert.equal((xml.match(/<RPS /g) ?? []).length, 1);
+  assert.ok(confereCom(c)("000058173714PNL  00000000000120261203TNN00000000000700000000000000000007412211222333000181", /<Assinatura>([^<]+)</.exec(xml)[1]));
+});
+
+test("Cancelamento: texto do manual e assinatura da nota", () => {
+  assert.equal(cadeiaCancelamento("31000000", 9), "31000000000000000009"); // exemplo do manual 3.3.6
+  const c = abrirCertificado(pfx, "segredo");
+  const xml = montarPedidoCancelamento(5900, FISCAL, c);
+  mensagemAssinada(xml, c);
+  assert.ok(
+    xml.includes('<Detalhe xmlns=""><ChaveNFe><InscricaoPrestador>58173714</InscricaoPrestador><NumeroNFe>5900</NumeroNFe></ChaveNFe><AssinaturaCancelamento>'),
+  );
+  assert.ok(confereCom(c)("58173714000000005900", /<AssinaturaCancelamento>([^<]+)</.exec(xml)[1]));
+  assert.ok(xml.includes("<transacao>true</transacao>"));
+});
+
+test("Consulta pelo RPS", () => {
+  const c = abrirCertificado(pfx, "segredo");
+  const xml = montarPedidoConsulta("PNL", 12, FISCAL, c);
+  mensagemAssinada(xml, c);
+  assert.ok(
+    xml.includes('<Detalhe xmlns=""><ChaveRPS><InscricaoPrestador>58173714</InscricaoPrestador><SerieRPS>PNL</SerieRPS><NumeroRPS>12</NumeroRPS></ChaveRPS></Detalhe>'),
+  );
+});
+
+test("Resposta com a nota gerada, consulta e nota cancelada", () => {
+  const envio =
+    "<RetornoEnvioRPS><Cabecalho Versao=\"2\"><Sucesso>true</Sucesso></Cabecalho><Alerta><Codigo>1651</Codigo><Descricao>Atenção</Descricao></Alerta>" +
+    "<ChaveNFeRPS><ChaveNFe><InscricaoPrestador>58173714</InscricaoPrestador><NumeroNFe>5901</NumeroNFe><CodigoVerificacao>AB12CD34</CodigoVerificacao></ChaveNFe>" +
+    "<ChaveRPS><InscricaoPrestador>58173714</InscricaoPrestador><SerieRPS>PNL</SerieRPS><NumeroRPS>1</NumeroRPS></ChaveRPS></ChaveNFeRPS></RetornoEnvioRPS>";
+  assert.deepEqual(lerRetorno(envio).nfse, { numero: 5901, codigoVerificacao: "AB12CD34", situacao: "N" });
+  assert.equal(lerRetorno(envio).alertas.length, 1);
+
+  const consulta = (status) =>
+    "<RetornoConsulta><Cabecalho Versao=\"2\"><Sucesso>true</Sucesso></Cabecalho><NFe><ChaveNFe><InscricaoPrestador>58173714</InscricaoPrestador>" +
+    `<NumeroNFe>5901</NumeroNFe><CodigoVerificacao>AB12CD34</CodigoVerificacao></ChaveNFe><StatusNFe>${status}</StatusNFe></NFe></RetornoConsulta>`;
+  assert.equal(lerRetorno(consulta("N")).nfse.situacao, "N");
+  assert.equal(lerRetorno(consulta("C")).nfse.situacao, "C");
+
+  const nada = "<RetornoConsulta><Cabecalho Versao=\"2\"><Sucesso>true</Sucesso></Cabecalho></RetornoConsulta>";
+  assert.equal(lerRetorno(nada).nfse, null);
+  // Um erro que cita uma nota não pode ser lido como nota gerada.
+  const erro =
+    "<RetornoEnvioRPS><Cabecalho Versao=\"2\"><Sucesso>false</Sucesso></Cabecalho><Erro><Codigo>1</Codigo><Descricao>x</Descricao>" +
+    "<ChaveNFe><NumeroNFe>77</NumeroNFe></ChaveNFe></Erro></RetornoEnvioRPS>";
+  assert.equal(lerRetorno(erro).nfse, null);
 });

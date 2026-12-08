@@ -163,12 +163,14 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
   );
 }
 
+type CertificadoAssinatura = { chavePem: string; certificadoBase64: string };
+
 /**
  * Pedido de envio de lote (PedidoEnvioLoteRPS), já assinado.
  * O XML é escrito na forma canônica (sem espaços entre as tags, sem tags vazias abreviadas),
  * então o resumo (digest) é calculado direto sobre o texto.
  */
-export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado: { chavePem: string; certificadoBase64: string }): string {
+export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado: CertificadoAssinatura): string {
   const datas = lista.map((r) => r.data).sort();
   const corpo =
     `<Cabecalho xmlns="" Versao="2">` +
@@ -179,8 +181,54 @@ export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado
     tag("QtdRPS", String(lista.length)) +
     `</Cabecalho>` +
     lista.map((r) => rpsXml(r, c, certificado.chavePem)).join("");
-  const abre = `<PedidoEnvioLoteRPS xmlns="${NS}">`;
-  const fecha = `</PedidoEnvioLoteRPS>`;
+  return assinarMensagem("PedidoEnvioLoteRPS", corpo, certificado);
+}
+
+/** Pedido de envio de UM RPS (PedidoEnvioRPS): a Prefeitura responde na hora com o número da NFS-e. */
+export function montarPedidoEnvio(r: DadosRps, c: ConfigFiscal, certificado: CertificadoAssinatura): string {
+  const corpo =
+    `<Cabecalho xmlns="" Versao="2">` + tag("CPFCNPJRemetente", documento(c.prestadorDocumento)) + `</Cabecalho>` + rpsXml(r, c, certificado.chavePem);
+  return assinarMensagem("PedidoEnvioRPS", corpo, certificado);
+}
+
+/** Texto assinado no cancelamento: inscrição municipal (8 números) + número da NFS-e (12 números). */
+export function cadeiaCancelamento(inscricao: string, numeroNfe: number): string {
+  return numeros(inscricao).padStart(8, "0") + String(numeroNfe).padStart(12, "0");
+}
+
+/** Pedido de cancelamento de UMA NFS-e (PedidoCancelamentoNFe). */
+export function montarPedidoCancelamento(numeroNfe: number, c: ConfigFiscal, certificado: CertificadoAssinatura): string {
+  const corpo =
+    `<Cabecalho xmlns="" Versao="2">` +
+    tag("CPFCNPJRemetente", documento(c.prestadorDocumento)) +
+    tag("transacao", "true") +
+    `</Cabecalho>` +
+    `<Detalhe xmlns="">` +
+    tag("ChaveNFe", tag("InscricaoPrestador", numeros(c.prestadorInscricaoMunicipal)) + tag("NumeroNFe", String(numeroNfe))) +
+    tag("AssinaturaCancelamento", assinar(cadeiaCancelamento(c.prestadorInscricaoMunicipal, numeroNfe), certificado.chavePem)) +
+    `</Detalhe>`;
+  return assinarMensagem("PedidoCancelamentoNFe", corpo, certificado);
+}
+
+/** Pedido de consulta da NFS-e gerada por um RPS (PedidoConsultaNFe). Só lê, não muda nada. */
+export function montarPedidoConsulta(serie: string, numeroRps: number, c: ConfigFiscal, certificado: CertificadoAssinatura): string {
+  const corpo =
+    `<Cabecalho xmlns="" Versao="2">` +
+    tag("CPFCNPJRemetente", documento(c.prestadorDocumento)) +
+    `</Cabecalho>` +
+    `<Detalhe xmlns="">` +
+    tag(
+      "ChaveRPS",
+      tag("InscricaoPrestador", numeros(c.prestadorInscricaoMunicipal)) + tag("SerieRPS", serie) + tag("NumeroRPS", String(numeroRps)),
+    ) +
+    `</Detalhe>`;
+  return assinarMensagem("PedidoConsultaNFe", corpo, certificado);
+}
+
+/** Assina a mensagem inteira (assinatura "enveloped" exigida pela Prefeitura em todos os pedidos). */
+function assinarMensagem(raiz: string, corpo: string, certificado: CertificadoAssinatura): string {
+  const abre = `<${raiz} xmlns="${NS}">`;
+  const fecha = `</${raiz}>`;
 
   const resumo = createHash("sha1").update(abre + corpo + fecha, "utf8").digest("base64");
   const miolo =
@@ -201,7 +249,9 @@ export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado
 }
 
 export type Evento = { codigo: string; descricao: string };
-export type RetornoLote = { sucesso: boolean; erros: Evento[]; alertas: Evento[] };
+/** NFS-e devolvida pela Prefeitura. situacao: N = normal, C = cancelada, E = extraviada (só na consulta). */
+export type NfseDevolvida = { numero: number; codigoVerificacao: string; situacao: string };
+export type RetornoLote = { sucesso: boolean; erros: Evento[]; alertas: Evento[]; nfse: NfseDevolvida | null };
 
 export const semEscape = (v: string) =>
   v
@@ -225,7 +275,21 @@ export function lerRetorno(soap: string): RetornoLote | null {
       codigo: /<Codigo>([^<]*)</.exec(m[1])?.[1] ?? "",
       descricao: semEscape(/<Descricao>([^<]*)</.exec(m[1])?.[1] ?? ""),
     }));
-  return { sucesso: sucesso[1].toLowerCase() === "true", erros: eventos("Erro"), alertas: eventos("Alerta") };
+  return { sucesso: sucesso[1].toLowerCase() === "true", erros: eventos("Erro"), alertas: eventos("Alerta"), nfse: lerNfse(xml) };
+}
+
+/** Número e código de verificação da NFS-e (na resposta do envio ou da consulta). */
+function lerNfse(xml: string): NfseDevolvida | null {
+  // Na consulta, cada nota vem dentro de <NFe>; no envio, só a <ChaveNFe>. Os erros também trazem ChaveNFe, então ignora os eventos.
+  const semEventos = xml.replace(/<(Erro|Alerta)(?:\s[^>]*)?>[\s\S]*?<\/\1>/g, "");
+  const chave = /<ChaveNFe(?:\s[^>]*)?>([\s\S]*?)<\/ChaveNFe>/.exec(semEventos);
+  const numero = chave ? /<NumeroNFe>\s*(\d+)\s*</.exec(chave[1]) : null;
+  if (!chave || !numero) return null;
+  return {
+    numero: Number(numero[1]),
+    codigoVerificacao: /<CodigoVerificacao>\s*([^<\s]+)\s*</.exec(chave[1])?.[1] ?? "",
+    situacao: /<StatusNFe>\s*([A-Z])\s*</.exec(semEventos)?.[1] ?? "N",
+  };
 }
 
 /** Acha, na descrição oficial do serviço (WSDL), como chamar uma operação no padrão SOAP 1.2. */

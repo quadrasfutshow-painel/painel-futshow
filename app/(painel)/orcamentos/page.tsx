@@ -28,6 +28,13 @@ type Linha = {
 };
 
 type FiltroSituacao = SituacaoOrcamento | "andamento" | "todos";
+type FiltroNota = "com" | "sem" | null;
+
+const FILTROS_NOTA: { valor: FiltroNota; nome: string }[] = [
+  { valor: null, nome: "Com e sem nota" },
+  { valor: "com", nome: "Com nota" },
+  { valor: "sem", nome: "Sem nota" },
+];
 
 // "Em andamento" = tudo que ainda não foi pago nem cancelado.
 const FILTROS: { valor: FiltroSituacao; nome: string }[] = [
@@ -39,9 +46,10 @@ const FILTROS: { valor: FiltroSituacao; nome: string }[] = [
 export default async function Orcamentos({ searchParams }: PageProps<"/orcamentos">) {
   const acesso = await exigirTela("orcamentos");
   void acesso;
-  const { situacao, cliente } = await searchParams;
+  const { situacao, cliente, nota } = await searchParams;
   const filtro: FiltroSituacao = FILTROS.some((f) => f.valor === situacao) ? (situacao as FiltroSituacao) : "andamento";
   const filtroCliente = CLIENTES_ORCAMENTO.includes(cliente as ClienteOrcamento) ? (cliente as ClienteOrcamento) : null;
+  const filtroNota: FiltroNota = nota === "com" || nota === "sem" ? nota : null;
   const supabase = await criarClienteServidor();
 
   let consulta = supabase
@@ -52,6 +60,8 @@ export default async function Orcamentos({ searchParams }: PageProps<"/orcamento
   if (filtro === "andamento") consulta = consulta.not("situacao", "in", "(pago,cancelado)");
   else if (filtro !== "todos") consulta = consulta.eq("situacao", filtro);
   if (filtroCliente) consulta = consulta.eq("cliente", filtroCliente);
+  if (filtroNota === "com") consulta = consulta.not("nota_fiscal", "is", null).neq("nota_fiscal", "");
+  if (filtroNota === "sem") consulta = consulta.or("nota_fiscal.is.null,nota_fiscal.eq.");
   const { data } = await consulta;
   const lista = (data ?? []) as unknown as Linha[];
 
@@ -64,8 +74,8 @@ export default async function Orcamentos({ searchParams }: PageProps<"/orcamento
     t?.forEach((x) => totais.set(x.orcamento_id as string, Number(x.total)));
   }
   const soma = lista.reduce((s, o) => s + (totais.get(o.id) ?? 0), 0);
-  const url = (s: FiltroSituacao, c: ClienteOrcamento | null) =>
-    `/orcamentos?situacao=${s}${c ? `&cliente=${c}` : ""}`;
+  const url = (s: FiltroSituacao, c: ClienteOrcamento | null, n: FiltroNota = filtroNota) =>
+    `/orcamentos?situacao=${s}${c ? `&cliente=${c}` : ""}${n ? `&nota=${n}` : ""}`;
 
   return (
     <div className="space-y-4">
@@ -105,6 +115,20 @@ export default async function Orcamentos({ searchParams }: PageProps<"/orcamento
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-1">
+        {FILTROS_NOTA.map((f) => (
+          <Link
+            key={f.valor ?? "todas"}
+            href={url(filtro, filtroCliente, f.valor)}
+            className={`rounded-full border px-3 py-1 text-xs ${
+              filtroNota === f.valor ? "border-marca bg-marca/15 text-marca" : "border-borda text-suave hover:border-marca"
+            }`}
+          >
+            {f.nome}
+          </Link>
+        ))}
+      </div>
+
       {lista.length === 0 ? (
         <p className="rounded-2xl border border-borda bg-painel p-6 text-sm text-suave">Nenhum orçamento nesse filtro.</p>
       ) : (
@@ -123,8 +147,8 @@ export default async function Orcamentos({ searchParams }: PageProps<"/orcamento
                   <span className="text-sm text-suave">{NOME_CLIENTE[o.cliente]}</span>
                   {o.modelo && <span className="text-sm text-suave">· {o.modelo}</span>}
                   <span className="ml-auto flex items-center gap-3">
-                    <span className={`text-xs ${o.nota_fiscal ? "text-suave" : "text-yellow-400"}`}>
-                      {o.nota_fiscal ?? "sem nota"}
+                    <span className={`text-xs ${o.nota_fiscal?.trim() ? "text-suave" : "text-yellow-400"}`}>
+                      {o.nota_fiscal?.trim() || "sem nota"}
                       {o.apos_dia_25 ? " · após 25" : ""}
                     </span>
                     <span className={`rounded-full px-2.5 py-0.5 text-xs ${COR_SITUACAO_ORCAMENTO[o.situacao]}`}>

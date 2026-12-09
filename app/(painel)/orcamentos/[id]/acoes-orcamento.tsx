@@ -130,7 +130,8 @@ export function AcoesOrcamento({
           <p className="text-sm">
             Excluir o orçamento <span className="font-semibold">Nº {numero}</span> de vez?{" "}
             <span className="text-suave">
-              Não dá para desfazer.{situacao !== "cancelado" && " Para manter no histórico, use Cancelar orçamento."}
+              Não dá para desfazer. Os orçamentos seguintes sobem um número.
+              {situacao !== "cancelado" && " Para manter no histórico, use Cancelar orçamento."}
             </span>
           </p>
           <div className="flex gap-2">

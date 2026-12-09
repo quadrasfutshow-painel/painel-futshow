@@ -334,3 +334,7 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
 
 - Arquivo original do logo.
 - Definição dos perfis de acesso.
+
+- **Numeração sem buracos (09/12/2026):** ao excluir um orçamento, os seguintes sobem um número e o próximo novo continua a
+  sequência (função `excluir_orcamento`, migração `20261209000000_numeracao_orcamentos.sql`, que também fechou os buracos antigos).
+  Orçamento cancelado mantém o número. Não exclui orçamento com nota emitida pelo painel.

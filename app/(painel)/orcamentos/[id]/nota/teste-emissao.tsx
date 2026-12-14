@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { testarNota, type RespostaTeste } from "./actions";
+import { diagnosticarNota, testarNota, type RespostaDiagnostico, type RespostaTeste } from "./actions";
 
 // Manda a nota para a operação de TESTE da Prefeitura: ela confere tudo e não gera nota nenhuma.
 export function TesteEmissao({ id, liberado }: { id: string; liberado: boolean }) {
   const [enviando, iniciar] = useTransition();
   const [r, setR] = useState<RespostaTeste | null>(null);
+  const [diagnosticando, iniciarDiagnostico] = useTransition();
+  const [d, setD] = useState<RespostaDiagnostico | null>(null);
 
   return (
     <div className="space-y-3">
@@ -45,6 +47,52 @@ export function TesteEmissao({ id, liberado }: { id: string; liberado: boolean }
             </p>
           ))}
         </div>
+      )}
+
+      {/* Diagnóstico do erro 1999 (14/12/2026): várias versões da mesma nota, todas só em teste. */}
+      <button
+        type="button"
+        disabled={!liberado || diagnosticando}
+        onClick={() => {
+          setD(null);
+          iniciarDiagnostico(async () => {
+            try {
+              setD(await diagnosticarNota(id));
+            } catch {
+              setD({ ok: false, erro: "O diagnóstico demorou demais ou foi interrompido. Tente de novo." });
+            }
+          });
+        }}
+        className="block rounded-lg border border-borda px-4 py-2 text-sm text-suave hover:bg-white/5 disabled:opacity-40"
+      >
+        {diagnosticando ? "Testando versões..." : "Diagnóstico: testar várias versões"}
+      </button>
+      {d && !d.ok && (
+        <p role="alert" className="text-sm text-perigo">
+          {d.erro}
+        </p>
+      )}
+      {d?.ok && (
+        <ul role="status" className="space-y-2 rounded-xl border border-borda p-3 text-sm">
+          {d.variantes.map((v) => (
+            <li key={v.nome}>
+              <span className="font-semibold">{v.nome}: </span>
+              {!v.resultado.ok ? (
+                <span className="text-perigo">{v.resultado.erro}</span>
+              ) : v.resultado.retorno.sucesso ? (
+                <span className="text-green-400">ACEITA</span>
+              ) : (
+                <span className="text-perigo">recusada</span>
+              )}
+              {v.resultado.ok &&
+                [...v.resultado.retorno.erros, ...v.resultado.retorno.alertas].map((e, n) => (
+                  <span key={n} className="block pl-3 text-xs text-suave">
+                    {e.codigo}: {e.descricao}
+                  </span>
+                ))}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

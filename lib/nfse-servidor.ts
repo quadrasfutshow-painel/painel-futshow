@@ -9,6 +9,7 @@ import {
   montarPedidoConsulta,
   montarPedidoEnvio,
   montarPedidoLote,
+  type Ajustes,
   type DadosRps,
   type RetornoLote,
 } from "@/lib/nfse";
@@ -144,6 +145,35 @@ export async function testarEnvio(lista: DadosRps[], fiscal: ConfigFiscal): Prom
   const cx = await conectar("TesteEnvioLoteRPS", fiscal);
   if (!cx.ok) return cx;
   return mandar(cx.conexao, montarPedidoLote(lista, fiscal, cx.conexao.certificado));
+}
+
+/** Versões do pedido testadas no diagnóstico do erro 1999 (14/12/2026). */
+export const VARIANTES_DIAGNOSTICO: { nome: string; ajustes: Ajustes }[] = [
+  { nome: "Pedido atual do painel", ajustes: {} },
+  { nome: "Como era até 11/12 (sem os campos novos)", ajustes: { camposNovos: false } },
+  { nome: "+ país do resultado (BR)", ajustes: { paisResultado: true } },
+  { nome: "+ retenção PIS/COFINS = não retidos", ajustes: { retencaoPisCofins: true } },
+  { nome: "+ valor total recebido", ajustes: { valorTotalRecebido: true } },
+  { nome: "+ destinatário informado (igual ao tomador)", ajustes: { destinatarioExplicito: true } },
+  {
+    nome: "Todos os acréscimos juntos",
+    ajustes: { paisResultado: true, retencaoPisCofins: true, valorTotalRecebido: true, destinatarioExplicito: true },
+  },
+];
+
+export type ResultadoVariante = { nome: string; resultado: ResultadoPrefeitura };
+
+/** Manda cada versão para a operação de TESTE (nenhuma nota é gerada) e devolve o que a Prefeitura disse de cada uma. */
+export async function diagnosticarEnvio(dados: DadosRps, fiscal: ConfigFiscal): Promise<{ ok: true; variantes: ResultadoVariante[] } | { ok: false; erro: string }> {
+  const cx = await conectar("TesteEnvioLoteRPS", fiscal);
+  if (!cx.ok) return cx;
+  const variantes = await Promise.all(
+    VARIANTES_DIAGNOSTICO.map(async (v) => ({
+      nome: v.nome,
+      resultado: await mandar(cx.conexao, montarPedidoLote([dados], fiscal, cx.conexao.certificado, v.ajustes)),
+    })),
+  );
+  return { ok: true, variantes };
 }
 
 /** Emissão DE VERDADE de um RPS (gera NFS-e). Use conectar("EnvioRPS") antes de reservar o número do RPS. */

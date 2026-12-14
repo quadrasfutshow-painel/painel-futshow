@@ -111,7 +111,21 @@ function destinatarioXml(p: Pessoa): string {
   );
 }
 
-function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
+/**
+ * Variações do pedido, só para o diagnóstico do erro 1999 (14/12/2026). Sem ajustes = o pedido normal.
+ * camposNovos: false volta ao pedido de antes de 14/12 (sem doação, multa, juros e parcelado antecipado).
+ */
+export type Ajustes = {
+  camposNovos?: boolean;
+  paisResultado?: boolean;
+  retencaoPisCofins?: boolean;
+  valorTotalRecebido?: boolean;
+  destinatarioExplicito?: boolean;
+};
+
+function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string, a: Ajustes = {}): string {
+  const novos = a.camposNovos !== false;
+  const destinatario = r.destinatario ?? (a.destinatarioExplicito ? r.tomador : null);
   const assinatura = assinar(
     cadeiaAssinatura({
       inscricao: c.prestadorInscricaoMunicipal,
@@ -145,13 +159,14 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
     enderecoTomador(r.tomador) +
     opcional("EmailTomador", txt(r.tomador.email, 75)) +
     tag("Discriminacao", discriminacaoParaEnvio(r.discriminacao)) +
+    (a.valorTotalRecebido ? tag("ValorTotalRecebido", valorXml(r.valor)) : "") +
+    (a.retencaoPisCofins ? tag("RetencaoPisCofins", "0") : "") + // 0 = PIS/COFINS/CSLL não retidos
     tag("ValorFinalCobrado", valorXml(r.valor)) +
-    // Opcionais, mas desde o manual 3.4.2 (14/12/2026) a Prefeitura trava sem eles (erro 1999); multa e juros ela ignora.
-    tag("ValorMulta", "0") +
-    tag("ValorJuros", "0") +
+    // Opcionais, colocados por causa do erro 1999 de 14/12/2026 (manual 3.4.2); multa e juros a Prefeitura ignora.
+    (novos ? tag("ValorMulta", "0") + tag("ValorJuros", "0") : "") +
     tag("ValorIPI", "0") +
     tag("ExigibilidadeSuspensa", "0") +
-    tag("PagamentoParceladoAntecipado", "0") +
+    (novos ? tag("PagamentoParceladoAntecipado", "0") : "") +
     tag("NBS", c.nbs) +
     tag("cLocPrestacao", SAO_PAULO) +
     tag(
@@ -159,11 +174,11 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
       tag("finNFSe", "0") +
         tag("indFinal", "0") +
         tag("cIndOp", c.indicadorOperacao) +
-        tag("indDest", r.destinatario ? "1" : "0") +
-        (r.destinatario ? destinatarioXml(r.destinatario) : "") +
+        tag("indDest", destinatario ? "1" : "0") +
+        (destinatario ? destinatarioXml(destinatario) : "") +
         tag("valores", tag("trib", tag("gIBSCBS", tag("cClassTrib", c.classificacaoTributaria)))) +
-        // Opcional no esquema v02-9 (14/12/2026), mas sem ele a Prefeitura devolve "1999: Nullable object must have a value".
-        tag("indDoacao", "0"),
+        (novos ? tag("indDoacao", "0") : "") + // não é doação
+        (a.paisResultado ? tag("cPaisResult", "BR") : ""),
     ) +
     `</RPS>`
   );
@@ -176,7 +191,7 @@ type CertificadoAssinatura = { chavePem: string; certificadoBase64: string };
  * O XML é escrito na forma canônica (sem espaços entre as tags, sem tags vazias abreviadas),
  * então o resumo (digest) é calculado direto sobre o texto.
  */
-export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado: CertificadoAssinatura): string {
+export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado: CertificadoAssinatura, ajustes: Ajustes = {}): string {
   const datas = lista.map((r) => r.data).sort();
   const corpo =
     `<Cabecalho xmlns="" Versao="2">` +
@@ -186,7 +201,7 @@ export function montarPedidoLote(lista: DadosRps[], c: ConfigFiscal, certificado
     tag("dtFim", datas[datas.length - 1]) +
     tag("QtdRPS", String(lista.length)) +
     `</Cabecalho>` +
-    lista.map((r) => rpsXml(r, c, certificado.chavePem)).join("");
+    lista.map((r) => rpsXml(r, c, certificado.chavePem, ajustes)).join("");
   return assinarMensagem("PedidoEnvioLoteRPS", corpo, certificado);
 }
 

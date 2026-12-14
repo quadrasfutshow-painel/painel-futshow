@@ -146,8 +146,12 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
     opcional("EmailTomador", txt(r.tomador.email, 75)) +
     tag("Discriminacao", discriminacaoParaEnvio(r.discriminacao)) +
     tag("ValorFinalCobrado", valorXml(r.valor)) +
+    // Opcionais, mas desde o manual 3.4.2 (14/12/2026) a Prefeitura trava sem eles (erro 1999); multa e juros ela ignora.
+    tag("ValorMulta", "0") +
+    tag("ValorJuros", "0") +
     tag("ValorIPI", "0") +
     tag("ExigibilidadeSuspensa", "0") +
+    tag("PagamentoParceladoAntecipado", "0") +
     tag("NBS", c.nbs) +
     tag("cLocPrestacao", SAO_PAULO) +
     tag(

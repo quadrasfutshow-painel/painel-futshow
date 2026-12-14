@@ -315,7 +315,9 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   - **14/12/2026: erro 1999 "Nullable object must have a value"** em todo envio (até no teste de nota que já tinha passado).
     No mesmo dia a Prefeitura publicou esquemas **v02-9** e manual novo; o XML do painel continuava válido, mas o v02-9 trouxe
     campos opcionais novos no grupo IBSCBS (`indDoacao`, `cPaisResult`, `gPgtoVinc`, `vAjusteBC`, `comExt`, `gEstornoCred`).
-    O painel passou a mandar `indDoacao` = 0 (não é doação). Se o erro voltar, suspeitar de outro campo novo "opcional".
+    O painel passou a mandar `indDoacao` = 0 (não é doação), mas o teste continuou com 1999. O manual 3.4.2 (dez/2026) diz que
+    `ValorMulta` e `ValorJuros` passam a ser ignorados (alertas 1678/1679): o painel passou a mandar os dois = 0 e também
+    `PagamentoParceladoAntecipado` = 0. Se o erro voltar, suspeitar de outro campo "opcional" que a Prefeitura passou a ler.
     Última nota boa antes do erro: 5900 (11/12, 14:06).
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.

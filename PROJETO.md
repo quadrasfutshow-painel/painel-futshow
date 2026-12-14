@@ -312,6 +312,11 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   - **Rodar o SQL antes de publicar** (o backup lê a tabela). Rodar `travas_por_usuario` de novo apaga as regras desta
     tabela: rodar esta migração depois dela.
   - Pedidos conferidos com os XSD oficiais; a 1ª emissão real ainda não foi feita (falta confirmar o link "Ver a nota").
+  - **14/12/2026: erro 1999 "Nullable object must have a value"** em todo envio (até no teste de nota que já tinha passado).
+    No mesmo dia a Prefeitura publicou esquemas **v02-9** e manual novo; o XML do painel continuava válido, mas o v02-9 trouxe
+    campos opcionais novos no grupo IBSCBS (`indDoacao`, `cPaisResult`, `gPgtoVinc`, `vAjusteBC`, `comExt`, `gEstornoCred`).
+    O painel passou a mandar `indDoacao` = 0 (não é doação). Se o erro voltar, suspeitar de outro campo novo "opcional".
+    Última nota boa antes do erro: 5900 (11/12, 14:06).
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.
   Excluir é só do administrador e não vale para orçamento pago ou com nota fiscal (regra no banco: função `excluir_orcamento`).

@@ -96,6 +96,7 @@ test("Pedido assinado: resumo e as duas assinaturas conferem", () => {
   assert.ok(confere(cadeia, /<Assinatura>([^<]+)</.exec(xml)[1]));
   assert.match(xml, /EMPRESA &amp; FILHOS &lt;TESTE&gt; LTDA/);
   assert.match(xml, /<indDest>0<\/indDest><valores>/);
+  assert.match(xml, /<\/valores><indDoacao>0<\/indDoacao><\/IBSCBS>/);
 });
 
 test("Discriminação: quebra de linha vira |", () => {

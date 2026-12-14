@@ -157,7 +157,9 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string): string {
         tag("cIndOp", c.indicadorOperacao) +
         tag("indDest", r.destinatario ? "1" : "0") +
         (r.destinatario ? destinatarioXml(r.destinatario) : "") +
-        tag("valores", tag("trib", tag("gIBSCBS", tag("cClassTrib", c.classificacaoTributaria)))),
+        tag("valores", tag("trib", tag("gIBSCBS", tag("cClassTrib", c.classificacaoTributaria)))) +
+        // Opcional no esquema v02-9 (14/12/2026), mas sem ele a Prefeitura devolve "1999: Nullable object must have a value".
+        tag("indDoacao", "0"),
     ) +
     `</RPS>`
   );

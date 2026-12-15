@@ -149,12 +149,12 @@ export async function testarEnvio(lista: DadosRps[], fiscal: ConfigFiscal): Prom
 
 /** Versões do pedido testadas no diagnóstico do erro 1999 (14/12/2026). */
 export const VARIANTES_DIAGNOSTICO: { nome: string; ajustes: Ajustes }[] = [
-  { nome: "Pedido atual do painel", ajustes: {} },
-  { nome: "Como era até 11/12 (sem os campos novos)", ajustes: { camposNovos: false } },
-  { nome: "+ país do resultado (BR)", ajustes: { paisResultado: true } },
-  { nome: "+ retenção PIS/COFINS = não retidos", ajustes: { retencaoPisCofins: true } },
-  { nome: "+ valor total recebido", ajustes: { valorTotalRecebido: true } },
-  { nome: "+ destinatário informado (igual ao tomador)", ajustes: { destinatarioExplicito: true } },
+  { nome: "Pedido atual do painel (com o tipo do endereço)", ajustes: {} },
+  { nome: "Tipo do endereço, sem os campos novos", ajustes: { camposNovos: false } },
+  { nome: "Tipo do endereço, com o nome completo da rua", ajustes: { tipoEndereco: "repetido" } },
+  { nome: "Sem o tipo do endereço (como era antes)", ajustes: { tipoEndereco: "nao" } },
+  { nome: "Sem endereço nenhum", ajustes: { semEndereco: true } },
+  { nome: "Tipo do endereço + destinatário informado", ajustes: { destinatarioExplicito: true } },
   {
     nome: "Todos os acréscimos juntos",
     ajustes: { paisResultado: true, retencaoPisCofins: true, valorTotalRecebido: true, destinatarioExplicito: true },

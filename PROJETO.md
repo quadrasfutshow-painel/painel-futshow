@@ -321,6 +321,8 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
     Como o erro continuou, a tela de nota ganhou o botão **"Diagnóstico: testar várias versões"** (só teste, não gera nota):
     manda 7 versões da mesma nota (`VARIANTES_DIAGNOSTICO` em `lib/nfse-servidor.ts`, `Ajustes` em `lib/nfse.ts`). Quando
     achar a versão aceita, deixar ela como padrão e tirar o botão.
+    **15/12:** o site da Prefeitura passou a pedir o tipo do endereço do tomador (Av, Rua...). O painel passou a mandar
+    `TipoLogradouro` separado do nome da rua (`separarLogradouro`); falta confirmar se isso resolve o 1999.
     Última nota boa antes do erro: 5900 (11/12, 14:06).
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.

@@ -15,6 +15,7 @@ import {
   montarPedidoConsulta,
   montarPedidoEnvio,
   montarPedidoLote,
+  separarLogradouro,
 } from "../lib/nfse.ts";
 
 export function pfxFicticio(senha) {
@@ -99,6 +100,16 @@ test("Pedido assinado: resumo e as duas assinaturas conferem", () => {
   assert.match(xml, /<\/valores><indDoacao>0<\/indDoacao><\/IBSCBS>/);
   assert.match(xml, /<ValorMulta>0<\/ValorMulta><ValorJuros>0<\/ValorJuros><ValorIPI>/);
   assert.match(xml, /<PagamentoParceladoAntecipado>0<\/PagamentoParceladoAntecipado><NBS>/);
+});
+
+test("Endereço: o tipo (Av, Rua...) vai separado do nome", () => {
+  assert.deepEqual(separarLogradouro("AVENIDA CONTORNO"), { tipo: "AV", nome: "CONTORNO" });
+  assert.deepEqual(separarLogradouro("Av. Paulista"), { tipo: "AV", nome: "Paulista" });
+  assert.deepEqual(separarLogradouro("RUA  DAS FLORES"), { tipo: "R", nome: "DAS FLORES" });
+  assert.deepEqual(separarLogradouro("CONTORNO NORTE"), { tipo: "", nome: "CONTORNO NORTE" });
+  assert.deepEqual(separarLogradouro("RUA"), { tipo: "", nome: "RUA" });
+  const xml = montarPedidoLote([RPS], FISCAL, abrirCertificado(pfx, "segredo"));
+  assert.match(xml, /<EnderecoTomador><TipoLogradouro>PC<\/TipoLogradouro><Logradouro>DA SÉ<\/Logradouro>/);
 });
 
 test("Discriminação: quebra de linha vira |", () => {

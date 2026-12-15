@@ -81,10 +81,36 @@ export function cadeiaAssinatura(r: {
 
 const assinar = (texto: string, chavePem: string) => createSign("RSA-SHA1").update(texto, "utf8").sign(chavePem, "base64");
 
-function enderecoTomador(p: Pessoa): string {
+/** Tipo do endereço no formato da Prefeitura (TipoLogradouro, até 3 letras). */
+const TIPOS_LOGRADOURO: Record<string, string> = {
+  RUA: "R", R: "R",
+  AVENIDA: "AV", AV: "AV",
+  ALAMEDA: "AL", AL: "AL",
+  TRAVESSA: "TV", TV: "TV",
+  PRACA: "PC", PC: "PC",
+  RODOVIA: "ROD", ROD: "ROD",
+  ESTRADA: "EST", EST: "EST",
+  LARGO: "LGO", LGO: "LGO",
+  VIA: "VIA",
+  VIELA: "VLA",
+};
+
+/** "AVENIDA CONTORNO" → tipo "AV" e nome "CONTORNO". Sem tipo conhecido, devolve o nome inteiro. */
+export function separarLogradouro(texto: string): { tipo: string; nome: string } {
+  const limpo = texto.trim().replace(/\s+/g, " ");
+  const [, primeira, nome] = /^(\S+) (.+)$/.exec(limpo) ?? [];
+  const chave = (primeira ?? "").normalize("NFD").replace(/[\u0300-\u036f.]/g, "").toUpperCase();
+  const tipo = Object.hasOwn(TIPOS_LOGRADOURO, chave) ? TIPOS_LOGRADOURO[chave] : "";
+  return tipo ? { tipo, nome } : { tipo: "", nome: limpo };
+}
+
+function enderecoTomador(p: Pessoa, a: Ajustes): string {
+  if (a.semEndereco) return "";
+  const { tipo, nome } = separarLogradouro(p.logradouro);
   return tag(
     "EnderecoTomador",
-    opcional("Logradouro", txt(p.logradouro, 50)) +
+    (a.tipoEndereco === "nao" ? "" : opcional("TipoLogradouro", tipo)) +
+      opcional("Logradouro", txt(a.tipoEndereco ? p.logradouro : nome, 50)) +
       opcional("NumeroEndereco", txt(p.numero, 10)) +
       opcional("ComplementoEndereco", txt(p.complemento, 30)) +
       opcional("Bairro", txt(p.bairro, 30)) +
@@ -121,6 +147,9 @@ export type Ajustes = {
   retencaoPisCofins?: boolean;
   valorTotalRecebido?: boolean;
   destinatarioExplicito?: boolean;
+  /** "nao" = sem TipoLogradouro (como era até 14/12); "repetido" = com o tipo e o nome completo. */
+  tipoEndereco?: "nao" | "repetido";
+  semEndereco?: boolean;
 };
 
 function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string, a: Ajustes = {}): string {
@@ -156,7 +185,7 @@ function rpsXml(r: DadosRps, c: ConfigFiscal, chavePem: string, a: Ajustes = {})
     tag("ISSRetido", "false") +
     tag("CPFCNPJTomador", documento(r.tomador.documento)) +
     tag("RazaoSocialTomador", txt(r.tomador.razao, 75)) +
-    enderecoTomador(r.tomador) +
+    enderecoTomador(r.tomador, a) +
     opcional("EmailTomador", txt(r.tomador.email, 75)) +
     tag("Discriminacao", discriminacaoParaEnvio(r.discriminacao)) +
     (a.valorTotalRecebido ? tag("ValorTotalRecebido", valorXml(r.valor)) : "") +

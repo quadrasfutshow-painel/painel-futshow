@@ -53,7 +53,7 @@ export const FISCAL_PADRAO: ConfigFiscal = {
   cbsAliquota: 0.9,
   nbs: "106043000",
   classificacaoTributaria: "000001",
-  indicadorOperacao: "030104",
+  indicadorOperacao: "050101",
   textoFinal: "",
 };
 

@@ -278,7 +278,7 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   - **Código do serviço:** de acordo com o serviço feito.
   - **Discriminação:** "OS", "placa" e a descrição do serviço.
   - **IBS e CBS** informados (reforma tributária).
-  - **Código de classificação tributária:** 000001 · **Indicador de operação:** 030104 (anotado "30104") · **NBS:** 106043000.
+  - **Código de classificação tributária:** 000001 · **Indicador de operação:** 050101 (até 14/12/2026 era 030104) · **NBS:** 106043000.
 
 - **Etapa 1 da nota (feita em 02/12/2026):** Configurações → Nota fiscal (prestador, CCM, ISS/IBS/CBS, NBS, classificação,
   indicador de operação, texto final da discriminação) e lista de **códigos de serviço** (o usuário cadastra; 07471 já vem).
@@ -312,18 +312,12 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
   - **Rodar o SQL antes de publicar** (o backup lê a tabela). Rodar `travas_por_usuario` de novo apaga as regras desta
     tabela: rodar esta migração depois dela.
   - Pedidos conferidos com os XSD oficiais; a 1ª emissão real ainda não foi feita (falta confirmar o link "Ver a nota").
-  - **14/12/2026: erro 1999 "Nullable object must have a value"** em todo envio (até no teste de nota que já tinha passado).
-    No mesmo dia a Prefeitura publicou esquemas **v02-9** e manual novo; o XML do painel continuava válido, mas o v02-9 trouxe
-    campos opcionais novos no grupo IBSCBS (`indDoacao`, `cPaisResult`, `gPgtoVinc`, `vAjusteBC`, `comExt`, `gEstornoCred`).
-    O painel passou a mandar `indDoacao` = 0 (não é doação), mas o teste continuou com 1999. O manual 3.4.2 (dez/2026) diz que
-    `ValorMulta` e `ValorJuros` passam a ser ignorados (alertas 1678/1679): o painel passou a mandar os dois = 0 e também
-    `PagamentoParceladoAntecipado` = 0. Se o erro voltar, suspeitar de outro campo "opcional" que a Prefeitura passou a ler.
-    Como o erro continuou, a tela de nota ganhou o botão **"Diagnóstico: testar várias versões"** (só teste, não gera nota):
-    manda 7 versões da mesma nota (`VARIANTES_DIAGNOSTICO` em `lib/nfse-servidor.ts`, `Ajustes` em `lib/nfse.ts`). Quando
-    achar a versão aceita, deixar ela como padrão e tirar o botão.
-    **15/12:** o site da Prefeitura passou a pedir o tipo do endereço do tomador (Av, Rua...). O painel passou a mandar
-    `TipoLogradouro` separado do nome da rua (`separarLogradouro`); falta confirmar se isso resolve o 1999.
-    Última nota boa antes do erro: 5900 (11/12, 14:06).
+  - **Erro 1999 "Nullable object must have a value" (14 e 15/12/2026, resolvido):** o indicador de operação era 030104 (serviço
+    sobre pessoas). A Prefeitura passou a recusar; com **050101** (serviço sobre bem móvel, o mesmo da nota 5903 feita no site) o
+    teste foi aceito. O valor usado fica em Configurações → Nota fiscal. Se o 1999 voltar, comparar o PDF de uma nota feita no site
+    com o que o painel envia. Multa, juros e parcelamento antecipado não são enviados (a Prefeitura ignora: alertas 1678, 1679 e 648).
+    O tipo do endereço do tomador (Av, Rua...) vai separado do nome (`separarLogradouro`).
+    Pendente com a contabilidade: confirmar o 050101, o NBS e as notas antigas emitidas com 030104.
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.
   Excluir é só do administrador e não vale para orçamento pago ou com nota fiscal (regra no banco: função `excluir_orcamento`).

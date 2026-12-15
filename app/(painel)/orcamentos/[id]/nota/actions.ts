@@ -11,7 +11,6 @@ import {
   cancelarNfse,
   conectar,
   consultarRps,
-  diagnosticarEnvio,
   emissaoLigada,
   enviarRps,
   testarEnvio,
@@ -137,20 +136,6 @@ export async function testarNota(id: string): Promise<RespostaTeste> {
   if (faltas.length > 0) return { ok: false, erro: `Falta preencher: ${faltas.join("; ")}.` };
 
   return testarEnvio([{ serie: SERIE_TESTE, numero: o.numero, ...dadosDoRps(o, fiscal) }], fiscal);
-}
-
-export type RespostaDiagnostico = Awaited<ReturnType<typeof diagnosticarEnvio>>;
-
-// Diagnóstico do erro 1999 (14/12/2026): testa várias versões da mesma nota na operação de TESTE. Não gera nota.
-export async function diagnosticarNota(id: string): Promise<RespostaDiagnostico> {
-  if (!(await soAdministrador())) return { ok: false, erro: "Só o administrador pode testar a emissão." };
-
-  const [o, fiscal] = await Promise.all([carregarOrcamento(id), lerFiscal()]);
-  if (!o) return { ok: false, erro: "Orçamento não encontrado." };
-  const faltas = faltasDaNota(o, fiscal);
-  if (faltas.length > 0) return { ok: false, erro: `Falta preencher: ${faltas.join("; ")}.` };
-
-  return diagnosticarEnvio({ serie: SERIE_TESTE, numero: o.numero, ...dadosDoRps(o, fiscal) }, fiscal);
 }
 
 // ---------------------------------------------------------------------------------------------

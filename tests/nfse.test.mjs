@@ -97,9 +97,8 @@ test("Pedido assinado: resumo e as duas assinaturas conferem", () => {
   assert.ok(confere(cadeia, /<Assinatura>([^<]+)</.exec(xml)[1]));
   assert.match(xml, /EMPRESA &amp; FILHOS &lt;TESTE&gt; LTDA/);
   assert.match(xml, /<indDest>0<\/indDest><valores>/);
-  assert.match(xml, /<\/valores><indDoacao>0<\/indDoacao><\/IBSCBS>/);
-  assert.match(xml, /<ValorMulta>0<\/ValorMulta><ValorJuros>0<\/ValorJuros><ValorIPI>/);
-  assert.match(xml, /<PagamentoParceladoAntecipado>0<\/PagamentoParceladoAntecipado><NBS>/);
+  assert.match(xml, /<cIndOp>050101<\/cIndOp>/); // serviço sobre bem móvel; com 030104 a Prefeitura devolve o erro 1999
+  assert.doesNotMatch(xml, /<ValorMulta>|<ValorJuros>|<PagamentoParceladoAntecipado>/);
 });
 
 test("Endereço: o tipo (Av, Rua...) vai separado do nome", () => {

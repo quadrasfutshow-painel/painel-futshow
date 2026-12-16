@@ -318,6 +318,9 @@ Cada etapa: construir → usuário testa → ajustar → publicar com autorizaç
     com o que o painel envia. Multa, juros e parcelamento antecipado não são enviados (a Prefeitura ignora: alertas 1678, 1679 e 648).
     O tipo do endereço do tomador (Av, Rua...) vai separado do nome (`separarLogradouro`).
     Pendente com a contabilidade: confirmar o 050101, o NBS e as notas antigas emitidas com 030104.
+  - **Servidor em São Paulo (16/12/2026):** o painel rodava na região padrão da Vercel (iad1, EUA) e a conexão com a Prefeitura
+    falhava em cerca de 1 segundo, enquanto do Brasil o mesmo endereço respondia. O `vercel.json` passou a usar `gru1` (São Paulo,
+    mesma região do banco). A mensagem de falha agora mostra o código do erro de conexão.
 
 - **Cancelar e excluir orçamento (04/12/2026):** botões próprios no orçamento. Cancelar pede o motivo e mantém no histórico.
   Excluir é só do administrador e não vale para orçamento pago ou com nota fiscal (regra no banco: função `excluir_orcamento`).

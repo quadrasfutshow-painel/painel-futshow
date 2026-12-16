@@ -117,8 +117,9 @@ export async function conectar(operacao: string, fiscal: ConfigFiscal): Promise<
     if (descricao.status !== 200 || !acao) return { ok: false, erro: "A Prefeitura não informou como usar o serviço. Tente mais tarde." };
     return { ok: true, conexao: { certificado: c, operacao, acao } };
   } catch (e) {
-    console.error("NFS-e: falha ao conectar:", (e as NodeJS.ErrnoException)?.code ?? "sem código");
-    return { ok: false, erro: "Não foi possível falar com a Prefeitura. Tente de novo em alguns minutos." };
+    const codigo = (e as NodeJS.ErrnoException)?.code ?? "sem resposta";
+    console.error("NFS-e: falha ao conectar:", codigo);
+    return { ok: false, erro: `Não foi possível falar com a Prefeitura (${codigo}). Nada foi enviado. Tente de novo em alguns minutos.` };
   }
 }
 
